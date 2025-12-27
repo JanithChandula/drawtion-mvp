@@ -32,6 +32,7 @@ class Drawtion {
     this.loadSavedDrawing();
     this.setupEventListeners();
     this.observeUrlChanges();
+    this.setupMessageListener();
   }
 
   createCanvas() {
@@ -88,7 +89,12 @@ class Drawtion {
           <path d="M5 4v3h5.5v12h3V7H19V4z"/>
         </svg>
       </button>
-      <button id="drawtion-clear" title="Clear Drawing">
+      <button id="drawtion-clear" title="Clear All Drawings">
+        <svg viewBox="0 0 24 24">
+          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+      <button id="drawtion-close" title="Close Toolbar">
         <svg viewBox="0 0 24 24">
           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
         </svg>
@@ -161,6 +167,7 @@ class Drawtion {
     const eraserButton = this.toolbar.querySelector('#drawtion-eraser');
     const textButton = this.toolbar.querySelector('#drawtion-text');
     const clearButton = this.toolbar.querySelector('#drawtion-clear');
+    const closeButton = this.toolbar.querySelector('#drawtion-close');
     const colorPicker = this.dropdown.querySelector('#drawtion-color');
     const widthSlider = this.dropdown.querySelector('#drawtion-width');
     const paletteButtons = this.dropdown.querySelectorAll('.drawtion-palette-color');
@@ -269,11 +276,27 @@ class Drawtion {
       this.saveSettings();
     });
 
-    // Clear button
+    // Clear button with confirmation
     clearButton.addEventListener('click', () => {
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this.clearTextBoxes(); // Also clear text boxes
-      this.saveDrawing();
+      if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.clearTextBoxes(); // Also clear text boxes
+        this.saveDrawing();
+      }
+    });
+
+    // Close button to hide toolbar
+    closeButton.addEventListener('click', () => {
+      this.toolbar.style.display = 'none';
+      this.dropdown.style.display = 'none';
+      // Deactivate all tools
+      this.isPenActive = false;
+      this.isEraserActive = false;
+      this.isTextActive = false;
+      this.canvas.classList.remove('active', 'text-mode');
+      penButton.classList.remove('active');
+      eraserButton.classList.remove('active');
+      textButton.classList.remove('active');
     });
 
     // Drawing and text events
@@ -770,6 +793,19 @@ class Drawtion {
           this.saveDrawing();
         });
         textBox.addEventListener('input', () => { textBoxData.text = textBox.textContent; });
+      }
+    });
+  }
+
+  setupMessageListener() {
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      if (message.action === 'toggleToolbar') {
+        if (this.toolbar.style.display === 'none') {
+          this.toolbar.style.display = 'flex';
+        } else {
+          this.toolbar.style.display = 'none';
+          this.dropdown.style.display = 'none';
+        }
       }
     });
   }

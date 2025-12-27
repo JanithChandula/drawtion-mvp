@@ -4,11 +4,23 @@
   "version": "1.0",
   "description": "Draw on any Notion page with a canvas overlay",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab"
   ],
   "host_permissions": [
     "https://www.notion.so/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Toggle Drawtion Toolbar"
+  },
   "content_scripts": [
     {
       "matches": [
