@@ -27,11 +27,24 @@ class Drawtion {
   }
 
   async init() {
-    // Check authentication status first
-    const isAuthenticated = await this.supabaseHelper.checkAuthStatus();
+    // Check authentication status with retry (wait for session to load from storage)
+    let isAuthenticated = false;
+    let retries = 3;
+
+    // Retry authentication check to give time for session to load from chrome.storage
+    for (let i = 0; i < retries; i++) {
+      isAuthenticated = await this.supabaseHelper.checkAuthStatus();
+      if (isAuthenticated) {
+        break;
+      }
+      // Wait a bit before retrying (exponential backoff)
+      if (i < retries - 1) {
+        await new Promise(resolve => setTimeout(resolve, 100 * (i + 1)));
+      }
+    }
 
     if (!isAuthenticated) {
-      // User not authenticated - show login prompt
+      // User not authenticated after retries - show login prompt
       this.showLoginPrompt();
       return;
     }
@@ -56,7 +69,8 @@ class Drawtion {
     const prompt = document.createElement('div');
     prompt.className = 'drawtion-login-prompt';
     prompt.innerHTML = `
-      <h2>🎨 Drawtion</h2>
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Drawtion</h2>
       <p>Sign in to start drawing on your Notion pages and sync across devices</p>
       <button class="drawtion-login-btn">Sign In with Google</button>
     `;
