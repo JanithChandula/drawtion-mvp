@@ -12058,6 +12058,12 @@ ${suffix}`;
       await saveSession(session);
     } else if (event === "SIGNED_OUT") {
       await clearSession();
+      chrome.tabs.query({}, (tabs) => {
+        tabs.forEach((tab) => {
+          chrome.tabs.sendMessage(tab.id, { action: "SIGNED_OUT" }).catch(() => {
+          });
+        });
+      });
     } else if (event === "TOKEN_REFRESHED" && session) {
       await saveSession(session);
     }

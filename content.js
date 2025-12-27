@@ -923,7 +923,38 @@ class Drawtion {
           this.dropdown.style.display = 'none';
         }
       }
+
+      if (message.action === 'SIGNED_OUT') {
+        // User signed out - clean up UI and show login prompt
+        this.handleSignOut();
+      }
     });
+  }
+
+  handleSignOut() {
+    // Hide and remove toolbar
+    if (this.toolbar) {
+      this.toolbar.remove();
+      this.toolbar = null;
+    }
+
+    // Hide and remove dropdown
+    if (this.dropdown) {
+      this.dropdown.remove();
+      this.dropdown = null;
+    }
+
+    // Clear canvas
+    if (this.canvas) {
+      this.canvas.remove();
+      this.canvas = null;
+    }
+
+    // Clear all text boxes
+    this.clearTextBoxes();
+
+    // Show login prompt
+    this.showLoginPrompt();
   }
 
   clearTextBoxes() {

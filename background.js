@@ -297,6 +297,15 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
         await saveSession(session);
     } else if (event === 'SIGNED_OUT') {
         await clearSession();
+
+        // Notify all tabs that user signed out
+        chrome.tabs.query({}, (tabs) => {
+            tabs.forEach(tab => {
+                chrome.tabs.sendMessage(tab.id, { action: 'SIGNED_OUT' }).catch(() => {
+                    // Ignore errors for tabs that don't have content script
+                });
+            });
+        });
     } else if (event === 'TOKEN_REFRESHED' && session) {
         await saveSession(session);
     }
