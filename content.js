@@ -21,10 +21,22 @@ class Drawtion {
       '#7cb342', '#c0ca33', '#fdd835', '#ffb300', '#fb8c00',
       '#f4511e', '#6d4c41', '#757575', '#bdbdbd', '#ffeb3b',
     ];
+    // Initialize Supabase helper for cloud sync
+    this.supabaseHelper = new window.SupabaseHelper();
     this.init();
   }
 
-  init() {
+  async init() {
+    // Check authentication status first
+    const isAuthenticated = await this.supabaseHelper.checkAuthStatus();
+
+    if (!isAuthenticated) {
+      // User not authenticated - show login prompt
+      this.showLoginPrompt();
+      return;
+    }
+
+    // User is authenticated - proceed with normal initialization
     this.loadSettings();
     this.createCanvas();
     this.createToolbar();
@@ -33,6 +45,67 @@ class Drawtion {
     this.setupEventListeners();
     this.observeUrlChanges();
     this.setupMessageListener();
+  }
+
+  showLoginPrompt() {
+    // Create overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
+
+    // Create prompt
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt';
+    prompt.innerHTML = `
+      <h2>🎨 Drawtion</h2>
+      <p>Sign in to start drawing on your Notion pages and sync across devices</p>
+      <button class="drawtion-login-btn">Sign In with Google</button>
+    `;
+
+    // Add click handler
+    const loginBtn = prompt.querySelector('.drawtion-login-btn');
+    loginBtn.addEventListener('click', async () => {
+      // Disable button and show loading state
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in...';
+
+      try {
+        // Trigger sign-in flow via background script
+        const response = await chrome.runtime.sendMessage({ action: 'signInWithGoogle' });
+
+        if (response.success) {
+          // Sign-in successful - remove prompt and initialize extension
+          overlay.remove();
+          prompt.remove();
+
+          // Re-initialize the extension with authenticated state
+          this.loadSettings();
+          this.createCanvas();
+          this.createToolbar();
+          this.createDropdown();
+          this.loadSavedDrawing();
+          this.setupEventListeners();
+          this.observeUrlChanges();
+          this.setupMessageListener();
+        } else {
+          // Sign-in failed - show error
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Sign In Failed - Try Again';
+          console.error('Sign-in error:', response.error);
+        }
+      } catch (error) {
+        console.error('Sign-in error:', error);
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In with Google';
+      }
+    });
+
+    // Add to page
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
+
+    // Store references for cleanup
+    this.loginOverlay = overlay;
+    this.loginPrompt = prompt;
   }
 
   createCanvas() {
@@ -73,6 +146,7 @@ class Drawtion {
   createToolbar() {
     this.toolbar = document.createElement('div');
     this.toolbar.className = 'drawtion-toolbar';
+    this.toolbar.style.zIndex = '100000';
     this.toolbar.innerHTML = `
       <button id="drawtion-pen" title="Pen Settings">
         <svg viewBox="0 0 24 24">
@@ -108,6 +182,7 @@ class Drawtion {
     this.dropdown = document.createElement('div');
     this.dropdown.className = 'drawtion-dropdown';
     this.dropdown.style.display = 'none';
+    this.dropdown.style.zIndex = '100000';
     this.dropdown.innerHTML = `
       <div class="drawtion-dropdown-section">
         <div class="drawtion-dropdown-label">Colors</div>
@@ -280,8 +355,21 @@ class Drawtion {
     clearButton.addEventListener('click', () => {
       if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.clearTextBoxes(); // Also clear text boxes
+        this.clearTextBoxes();
         this.saveDrawing();
+
+        // Also delete from Supabase
+        this.supabaseHelper.deleteDrawing(this.currentPageUrl)
+          .then(response => {
+            if (response.success) {
+              console.log('Drawing deleted from Supabase');
+            } else {
+              console.log('Supabase delete skipped:', response.error);
+            }
+          })
+          .catch(error => {
+            console.warn('Supabase delete error:', error);
+          });
       }
     });
 
@@ -570,6 +658,8 @@ class Drawtion {
       id: tb.id,
       x: tb.x,
       y: tb.y,
+      creationScrollX: tb.creationScrollX || 0,
+      creationScrollY: tb.creationScrollY || 0,
       text: tb.element ? tb.element.textContent : tb.text
     }));
 
@@ -578,13 +668,12 @@ class Drawtion {
       textBoxes: textBoxesData
     };
 
-    // Check if chrome.storage is available and context is valid
+    // HYBRID STORAGE: Save to localStorage first (immediate, for performance)
     if (chrome && chrome.storage && chrome.storage.local) {
       try {
         chrome.storage.local.set({ [this.currentPageUrl]: drawingData }, () => {
           if (chrome.runtime.lastError) {
             console.warn('Chrome storage error:', chrome.runtime.lastError.message);
-            // Fallback to localStorage
             this.saveToLocalStorage(drawingData);
           } else {
             console.log('Drawing saved to chrome storage');
@@ -598,6 +687,19 @@ class Drawtion {
       console.warn('Chrome storage not available, using localStorage fallback');
       this.saveToLocalStorage(drawingData);
     }
+
+    // HYBRID STORAGE: Also save to Supabase (background sync)
+    this.supabaseHelper.saveDrawing(this.currentPageUrl, drawingData)
+      .then(response => {
+        if (response.success) {
+          console.log('Drawing synced to Supabase');
+        } else {
+          console.log('Supabase sync skipped:', response.error);
+        }
+      })
+      .catch(error => {
+        console.warn('Supabase sync error:', error);
+      });
   }
 
   saveToLocalStorage(drawingData) {

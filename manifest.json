@@ -30,10 +30,12 @@
         "https://www.notion.so/*"
       ],
       "js": [
+        "supabase-helper.js",
         "content.js"
       ],
       "css": [
-        "styles.css"
+        "styles.css",
+        "login-prompt.css"
       ]
     }
   ],

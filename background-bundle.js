@@ -11957,6 +11957,72 @@ ${suffix}`;
       return { session: null, error: error.message };
     }
   }
+  async function saveDrawingToSupabase(pageUrl, drawingData) {
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!sessionData.session) {
+        return { success: false, error: "Not authenticated" };
+      }
+      const userId = sessionData.session.user.id;
+      const { data: existing, error: fetchError } = await supabaseClient.from("drawings").select("id").eq("user_id", userId).eq("page_url", pageUrl).single();
+      if (existing) {
+        const { error: updateError } = await supabaseClient.from("drawings").update({
+          drawing_data: drawingData,
+          updated_at: (/* @__PURE__ */ new Date()).toISOString()
+        }).eq("id", existing.id);
+        if (updateError)
+          throw updateError;
+      } else {
+        const { error: insertError } = await supabaseClient.from("drawings").insert({
+          user_id: userId,
+          page_url: pageUrl,
+          drawing_data: drawingData
+        });
+        if (insertError)
+          throw insertError;
+      }
+      return { success: true };
+    } catch (error) {
+      console.error("Error saving drawing to Supabase:", error);
+      return { success: false, error: error.message };
+    }
+  }
+  async function loadDrawingFromSupabase(pageUrl) {
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!sessionData.session) {
+        return { success: false, error: "Not authenticated" };
+      }
+      const userId = sessionData.session.user.id;
+      const { data, error } = await supabaseClient.from("drawings").select("drawing_data, updated_at").eq("user_id", userId).eq("page_url", pageUrl).single();
+      if (error) {
+        if (error.code === "PGRST116") {
+          return { success: true, data: null };
+        }
+        throw error;
+      }
+      return { success: true, data: data.drawing_data, updated_at: data.updated_at };
+    } catch (error) {
+      console.error("Error loading drawing from Supabase:", error);
+      return { success: false, error: error.message };
+    }
+  }
+  async function deleteDrawingFromSupabase(pageUrl) {
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!sessionData.session) {
+        return { success: false, error: "Not authenticated" };
+      }
+      const userId = sessionData.session.user.id;
+      const { error } = await supabaseClient.from("drawings").delete().eq("user_id", userId).eq("page_url", pageUrl);
+      if (error)
+        throw error;
+      return { success: true };
+    } catch (error) {
+      console.error("Error deleting drawing from Supabase:", error);
+      return { success: false, error: error.message };
+    }
+  }
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === "signInWithGoogle") {
       signInWithGoogle().then(sendResponse);
@@ -11968,6 +12034,18 @@ ${suffix}`;
     }
     if (message.action === "getSession") {
       getSession().then(sendResponse);
+      return true;
+    }
+    if (message.action === "saveDrawing") {
+      saveDrawingToSupabase(message.pageUrl, message.drawingData).then(sendResponse);
+      return true;
+    }
+    if (message.action === "loadDrawing") {
+      loadDrawingFromSupabase(message.pageUrl).then(sendResponse);
+      return true;
+    }
+    if (message.action === "deleteDrawing") {
+      deleteDrawingFromSupabase(message.pageUrl).then(sendResponse);
       return true;
     }
     if (message.action === "toggleToolbar") {
