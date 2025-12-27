@@ -1,0 +1,785 @@
+class Drawtion {
+  constructor() {
+    this.canvas = null;
+    this.ctx = null;
+    this.isDrawing = false;
+    this.isPenActive = false;
+    this.isEraserActive = false;
+    this.isTextActive = false;
+    this.toolbar = null;
+    this.dropdown = null;
+    this.scrollContainer = null;
+    this.textBoxes = [];
+    this.currentPageUrl = window.location.href;
+    this.currentColor = '#000000';
+    this.currentPenWidth = 2;
+    this.currentEraserWidth = 20;
+    this.presetColors = [
+      '#000000', '#444444', '#888888', '#cccccc', '#ffffff',
+      '#e53935', '#d81b60', '#8e24aa', '#5e35b1', '#3949ab',
+      '#1e88e5', '#039be5', '#00acc1', '#00897b', '#43a047',
+      '#7cb342', '#c0ca33', '#fdd835', '#ffb300', '#fb8c00',
+      '#f4511e', '#6d4c41', '#757575', '#bdbdbd', '#ffeb3b',
+    ];
+    this.init();
+  }
+
+  init() {
+    this.loadSettings();
+    this.createCanvas();
+    this.createToolbar();
+    this.createDropdown();
+    this.loadSavedDrawing();
+    this.setupEventListeners();
+    this.observeUrlChanges();
+  }
+
+  createCanvas() {
+    // Find Notion's scroll container
+    this.scrollContainer = document.querySelector('.notion-scroller') || document.body;
+
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'drawtion-canvas';
+
+    // Size canvas optimized for Notion's content area (~1040px wide)
+    // 3000x3000 provides excellent coverage while maintaining performance
+    this.canvas.width = 3000;
+    this.canvas.height = 3000;
+
+    // Prevent context menu on canvas
+    this.canvas.addEventListener('contextmenu', (e) => {
+      if (this.isPenActive || this.isEraserActive) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    });
+
+    // Append canvas to body with fixed positioning
+    document.body.appendChild(this.canvas);
+
+    this.ctx = this.canvas.getContext('2d');
+    this.ctx.strokeStyle = this.currentColor;
+    this.ctx.lineWidth = this.currentPenWidth;
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+
+    // Initialize scroll tracking with retry logic
+    this.scrollOffset = { x: 0, y: 0 };
+    this.reinitializeScrollTracking();
+  }
+
+  createToolbar() {
+    this.toolbar = document.createElement('div');
+    this.toolbar.className = 'drawtion-toolbar';
+    this.toolbar.innerHTML = `
+      <button id="drawtion-pen" title="Pen Settings">
+        <svg viewBox="0 0 24 24">
+          <path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25z"/>
+        </svg>
+      </button>
+      <button id="drawtion-eraser" title="Eraser">
+        <svg viewBox="0 0 24 24">
+          <path d="M16.24 11.51l-4.75-4.75 2.12-2.12c.78-.78 2.05-.78 2.83 0l1.92 1.92c.78.78.78 2.05 0 2.83l-2.12 2.12zm-1.41 1.41l-8.09 8.09c-.39.39-1.02.39-1.41 0l-1.09-1.09c-.39-.39-.39-1.02 0-1.41l8.09-8.09 2.5 2.5zm6.19-7.61c1.17 1.17 1.17 3.07 0 4.24l-9.19 9.19c-.39.39-1.02.39-1.41 0l-3.18-3.18c-.39-.39-.39-1.02 0-1.41l9.19-9.19c1.17-1.17 3.07-1.17 4.24 0z"/>
+        </svg>
+      </button>
+      <button id="drawtion-text" title="Text Tool">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 4v3h5.5v12h3V7H19V4z"/>
+        </svg>
+      </button>
+      <button id="drawtion-clear" title="Clear Drawing">
+        <svg viewBox="0 0 24 24">
+          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    `;
+    document.body.appendChild(this.toolbar);
+    this.setupToolbarDrag();
+  }
+
+  createDropdown() {
+    this.dropdown = document.createElement('div');
+    this.dropdown.className = 'drawtion-dropdown';
+    this.dropdown.style.display = 'none';
+    this.dropdown.innerHTML = `
+      <div class="drawtion-dropdown-section">
+        <div class="drawtion-dropdown-label">Colors</div>
+        <div class="drawtion-palette">
+          ${this.presetColors.map(color => `
+            <button class="drawtion-palette-color" data-color="${color}" style="background:${color}"></button>
+          `).join('')}
+        </div>
+        <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="Custom Color">
+      </div>
+      <div class="drawtion-thickness-section">
+        <div class="drawtion-thickness-label">Thickness</div>
+        <input type="range" id="drawtion-width" class="drawtion-width-slider" min="1" max="40" value="${this.currentPenWidth}" title="Pen/Eraser Width">
+        <div class="drawtion-thickness-labels">
+          <span>Thin</span>
+          <span>Thick</span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(this.dropdown);
+  }
+
+  setupToolbarDrag() {
+    let isDragging = false;
+    let currentX;
+    let currentY;
+    let initialX;
+    let initialY;
+    let xOffset = 0;
+    let yOffset = 0;
+
+    this.toolbar.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      initialX = e.clientX - xOffset;
+      initialY = e.clientY - yOffset;
+      isDragging = true;
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      e.preventDefault();
+      currentX = e.clientX - initialX;
+      currentY = e.clientY - initialY;
+      xOffset = currentX;
+      yOffset = currentY;
+      this.toolbar.style.transform = `translate(${currentX}px, ${currentY}px)`;
+      this.dropdown.style.transform = `translate(${currentX}px, ${currentY}px)`;
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+  }
+
+  setupEventListeners() {
+    const penButton = this.toolbar.querySelector('#drawtion-pen');
+    const eraserButton = this.toolbar.querySelector('#drawtion-eraser');
+    const textButton = this.toolbar.querySelector('#drawtion-text');
+    const clearButton = this.toolbar.querySelector('#drawtion-clear');
+    const colorPicker = this.dropdown.querySelector('#drawtion-color');
+    const widthSlider = this.dropdown.querySelector('#drawtion-width');
+    const paletteButtons = this.dropdown.querySelectorAll('.drawtion-palette-color');
+
+    // Pen button toggle
+    penButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rect = penButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+      const willShow = this.dropdown.style.display === 'none' || !this.isPenActive;
+      this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+      this.dropdown.style.left = `${left}px`;
+      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.isPenActive = willShow;
+      this.isEraserActive = false;
+      this.canvas.classList.toggle('active', willShow);
+      this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
+      penButton.classList.toggle('active', willShow);
+      eraserButton.classList.remove('active');
+      // Show color section, hide if eraser
+      const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+      if (colorSection) colorSection.style.display = 'block';
+      // Update slider to pen width
+      widthSlider.value = this.currentPenWidth;
+      this.ctx.lineWidth = this.currentPenWidth;
+    });
+
+    // Eraser button toggle
+    eraserButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rect = eraserButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+      const willShow = this.dropdown.style.display === 'none' || !this.isEraserActive;
+      this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+      this.dropdown.style.left = `${left}px`;
+      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.isEraserActive = willShow;
+      this.isPenActive = false;
+      this.canvas.classList.toggle('active', willShow);
+      this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
+      eraserButton.classList.toggle('active', willShow);
+      penButton.classList.remove('active');
+      // Hide color section when eraser is active
+      const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+      if (colorSection) colorSection.style.display = willShow ? 'none' : 'block';
+      // Update slider to eraser width
+      widthSlider.value = this.currentEraserWidth;
+    });
+
+    // Text button toggle
+    textButton.addEventListener('click', () => {
+      this.isTextActive = !this.isTextActive;
+      this.isPenActive = false;
+      this.isEraserActive = false;
+      this.canvas.classList.toggle('active', this.isTextActive);
+      this.canvas.classList.toggle('text-mode', this.isTextActive);
+      textButton.classList.toggle('active', this.isTextActive);
+      penButton.classList.remove('active');
+      eraserButton.classList.remove('active');
+      this.dropdown.style.display = 'none';
+    });
+
+    // Hide dropdown on outside click, do not deactivate pen/eraser
+    document.addEventListener('mousedown', (e) => {
+      if (!this.dropdown.contains(e.target) && !this.toolbar.contains(e.target)) {
+        this.dropdown.style.display = 'none';
+      }
+    });
+
+    // Palette color selection
+    paletteButtons.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        this.currentColor = btn.getAttribute('data-color');
+        this.ctx.strokeStyle = this.currentColor;
+        colorPicker.value = this.currentColor;
+        paletteButtons.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
+
+    // Custom color picker
+    colorPicker.addEventListener('input', (e) => {
+      this.currentColor = e.target.value;
+      this.ctx.strokeStyle = this.currentColor;
+      paletteButtons.forEach(b => b.classList.remove('selected'));
+    });
+
+    // Thickness slider
+    widthSlider.addEventListener('input', (e) => {
+      const newWidth = parseInt(e.target.value);
+      if (this.isPenActive) {
+        this.currentPenWidth = newWidth;
+        this.ctx.lineWidth = this.currentPenWidth;
+      } else if (this.isEraserActive) {
+        this.currentEraserWidth = newWidth;
+      }
+      this.saveSettings();
+    });
+
+    // Clear button
+    clearButton.addEventListener('click', () => {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.clearTextBoxes(); // Also clear text boxes
+      this.saveDrawing();
+    });
+
+    // Drawing and text events
+    this.canvas.addEventListener('mousedown', (e) => {
+      // Handle text tool
+      if (this.isTextActive) {
+        // Use client coordinates directly for fixed positioning
+        this.createTextBox(e.clientX, e.clientY);
+        return;
+      }
+
+      // Handle drawing tools
+      if (!this.isPenActive && !this.isEraserActive) return;
+      this.isDrawing = true;
+      const coords = this.getCanvasCoordinates(e);
+      if (this.isPenActive) {
+        this.ctx.beginPath();
+        this.ctx.moveTo(coords.x, coords.y);
+      } else if (this.isEraserActive) {
+        this.eraseAt(coords.x, coords.y);
+      }
+    });
+
+    this.canvas.addEventListener('mousemove', (e) => {
+      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive)) return;
+      const coords = this.getCanvasCoordinates(e);
+      if (this.isPenActive) {
+        this.ctx.lineTo(coords.x, coords.y);
+        this.ctx.stroke();
+      } else if (this.isEraserActive) {
+        this.eraseAt(coords.x, coords.y);
+      }
+    });
+
+    this.canvas.addEventListener('mouseup', () => {
+      if (!this.isPenActive && !this.isEraserActive) return;
+      this.isDrawing = false;
+      this.saveDrawing();
+    });
+
+    // Resize handlers to keep canvas matched to viewport size and preserve drawing
+    const resizeCanvasPreserve = () => {
+      // Keep canvas at optimized size for Notion content
+      const newW = 3000;
+      const newH = 3000;
+      if (newW === this.canvas.width && newH === this.canvas.height) return;
+      const snapshot = new Image();
+      snapshot.src = this.canvas.toDataURL('image/png');
+      snapshot.onload = () => {
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        this.ctx.drawImage(snapshot, 0, 0);
+        this.ctx.strokeStyle = this.currentColor;
+        this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+      };
+    };
+
+    window.addEventListener('resize', resizeCanvasPreserve);
+    // Detect content-driven size changes (SPA lazy loading, etc.)
+    try {
+      const ro = new ResizeObserver(resizeCanvasPreserve);
+      ro.observe(document.documentElement);
+      ro.observe(document.body);
+      this._resizeObserver = ro;
+    } catch (_) {
+      // Fallback polling if ResizeObserver unavailable
+      if (!this._sizePoller) {
+        this._sizePoller = setInterval(resizeCanvasPreserve, 1000);
+      }
+    }
+  }
+
+  observeUrlChanges() {
+    const notifyChange = () => {
+      const newUrl = window.location.href;
+      if (newUrl !== this.currentPageUrl) {
+        this.onUrlChanged(newUrl);
+      }
+    };
+
+    // Hook history API changes (SPA navigations)
+    const originalPushState = history.pushState;
+    history.pushState = function () {
+      const result = originalPushState.apply(this, arguments);
+      setTimeout(notifyChange, 0);
+      return result;
+    };
+
+    const originalReplaceState = history.replaceState;
+    history.replaceState = function () {
+      const result = originalReplaceState.apply(this, arguments);
+      setTimeout(notifyChange, 0);
+      return result;
+    };
+
+    // Back/forward and hash changes
+    window.addEventListener('popstate', notifyChange);
+    window.addEventListener('hashchange', notifyChange);
+
+    // Periodic URL polling to handle SPA navigations we cannot hook
+    if (!this._urlPoller) {
+      this._urlPoller = setInterval(notifyChange, 500);
+    }
+  }
+
+  onUrlChanged(newUrl) {
+    // Persist current drawing under old URL key
+    this.saveDrawing();
+    // Switch to new URL context
+    this.currentPageUrl = newUrl;
+    // Clear and load drawing for the new URL
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.loadSavedDrawing();
+
+    // Reinitialize scroll tracking for new page
+    this.reinitializeScrollTracking();
+    // Keep tool state as-is; only the page key changes
+  }
+
+  reinitializeScrollTracking(retryCount = 0) {
+    // Remove old scroll listener if exists
+    if (this._scrollListener && this.scrollContainer) {
+      this.scrollContainer.removeEventListener('scroll', this._scrollListener);
+    }
+
+    // Try to find scroll container
+    const scrollContainer = document.querySelector('.notion-scroller');
+
+    if (!scrollContainer && retryCount < 10) {
+      // Retry after a short delay if container not found
+      setTimeout(() => this.reinitializeScrollTracking(retryCount + 1), 200);
+      return;
+    }
+
+    // Use found container or fallback to body
+    this.scrollContainer = scrollContainer || document.body;
+
+    // Create and attach new scroll listener
+    this._scrollListener = () => this.updateScrollOffset();
+    this.scrollContainer.addEventListener('scroll', this._scrollListener);
+
+    // Update scroll offset immediately
+    this.updateScrollOffset();
+  }
+
+  updateScrollOffset() {
+    this.scrollOffset.x = this.scrollContainer.scrollLeft || 0;
+    this.scrollOffset.y = this.scrollContainer.scrollTop || 0;
+
+    // Move canvas with scroll using CSS transform
+    this.canvas.style.transform = `translate(${-this.scrollOffset.x}px, ${-this.scrollOffset.y}px)`;
+
+    // Move text boxes with scroll - calculate relative to creation position
+    this.textBoxes.forEach(textBoxData => {
+      if (textBoxData.element) {
+        const deltaX = this.scrollOffset.x - (textBoxData.creationScrollX || 0);
+        const deltaY = this.scrollOffset.y - (textBoxData.creationScrollY || 0);
+        textBoxData.element.style.transform = `translate(${-deltaX}px, ${-deltaY}px)`;
+      }
+    });
+  }
+
+  getCanvasCoordinates(e) {
+    // Account for scroll offset - drawings are positioned relative to content
+    return {
+      x: e.clientX + this.scrollOffset.x,
+      y: e.clientY + this.scrollOffset.y
+    };
+  }
+
+  eraseAt(x, y) {
+    this.ctx.save();
+    this.ctx.globalCompositeOperation = 'destination-out';
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, this.currentEraserWidth / 2, 0, 2 * Math.PI, false);
+    this.ctx.fill();
+    this.ctx.restore();
+  }
+
+  createTextBox(x, y) {
+    console.log('Creating text box at:', x, y);
+    const textBox = document.createElement('div');
+    textBox.className = 'drawtion-textbox';
+    textBox.contentEditable = 'true';
+    textBox.textContent = 'Type here...';
+
+    // Store the scroll position when text box is created
+    const creationScrollX = (this.scrollOffset && this.scrollOffset.x) || 0;
+    const creationScrollY = (this.scrollOffset && this.scrollOffset.y) || 0;
+
+    // Position with fixed positioning and transform for scroll
+    textBox.style.position = 'fixed';
+    textBox.style.left = `${x}px`;
+    textBox.style.top = `${y}px`;
+    textBox.style.zIndex = '99999';
+    // Start with no transform - will be updated on scroll
+    textBox.style.transform = 'translate(0px, 0px)';
+
+    // Store text box data with creation scroll position
+    const textBoxData = {
+      id: Date.now(),
+      x,
+      y,
+      creationScrollX,
+      creationScrollY,
+      element: textBox
+    };
+    this.textBoxes.push(textBoxData);
+
+    // Add to DOM
+    document.body.appendChild(textBox);
+
+    // Add delete button
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'drawtion-textbox-delete';
+    deleteBtn.innerHTML = '×';
+    deleteBtn.title = 'Delete text box';
+    deleteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      textBox.remove();
+      this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+      this.saveDrawing();
+    });
+    textBox.appendChild(deleteBtn);
+
+    // Clear placeholder text when user starts typing
+    textBox.addEventListener('keydown', (e) => {
+      if (textBox.textContent === 'Type here...') {
+        textBox.textContent = '';
+      }
+    });
+
+    // Don't auto-focus - let user click to focus
+    // textBox.focus();
+    // document.execCommand('selectAll', false, null);
+
+    // Save on blur or content change
+    textBox.addEventListener('blur', () => {
+      // Only remove if truly empty (not placeholder)
+      if (textBox.textContent.trim() === '') {
+        textBox.remove();
+        this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+      }
+      this.saveDrawing();
+    });
+
+    textBox.addEventListener('input', () => {
+      textBoxData.text = textBox.textContent;
+    });
+  }
+
+  getDocumentSize() {
+    const body = document.body;
+    const html = document.documentElement;
+    const width = Math.max(
+      body.scrollWidth, html.scrollWidth, body.offsetWidth, html.offsetWidth, html.clientWidth
+    );
+    const height = Math.max(
+      body.scrollHeight, html.scrollHeight, body.offsetHeight, html.offsetHeight, html.clientHeight
+    );
+    return { width, height };
+  }
+
+  saveDrawing() {
+    const imageData = this.canvas.toDataURL('image/png');
+
+    // Prepare text box data for saving
+    const textBoxesData = this.textBoxes.map(tb => ({
+      id: tb.id,
+      x: tb.x,
+      y: tb.y,
+      text: tb.element ? tb.element.textContent : tb.text
+    }));
+
+    const drawingData = {
+      image: imageData,
+      textBoxes: textBoxesData
+    };
+
+    // Check if chrome.storage is available and context is valid
+    if (chrome && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.set({ [this.currentPageUrl]: drawingData }, () => {
+          if (chrome.runtime.lastError) {
+            console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+            // Fallback to localStorage
+            this.saveToLocalStorage(drawingData);
+          } else {
+            console.log('Drawing saved to chrome storage');
+          }
+        });
+      } catch (error) {
+        console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+        this.saveToLocalStorage(drawingData);
+      }
+    } else {
+      console.warn('Chrome storage not available, using localStorage fallback');
+      this.saveToLocalStorage(drawingData);
+    }
+  }
+
+  saveToLocalStorage(drawingData) {
+    try {
+      localStorage.setItem(`drawtion_${this.currentPageUrl}`, JSON.stringify(drawingData));
+      console.log('Drawing saved to localStorage');
+    } catch (error) {
+      console.error('Failed to save drawing:', error.message);
+    }
+  }
+
+  loadSavedDrawing() {
+    // Check if chrome.storage is available and context is valid
+    if (chrome && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.get([this.currentPageUrl], (result) => {
+          if (chrome.runtime.lastError) {
+            console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+            // Fallback to localStorage
+            this.loadFromLocalStorage();
+          } else if (result[this.currentPageUrl]) {
+            const drawingData = result[this.currentPageUrl];
+            // Handle both old format (string) and new format (object)
+            if (typeof drawingData === 'string') {
+              // Old format: just image data
+              const img = new Image();
+              img.onload = () => {
+                this.ctx.drawImage(img, 0, 0);
+              };
+              img.src = drawingData;
+            } else {
+              // New format: object with image and textBoxes
+              if (drawingData.image) {
+                const img = new Image();
+                img.onload = () => {
+                  this.ctx.drawImage(img, 0, 0);
+                };
+                img.src = drawingData.image;
+              }
+              if (drawingData.textBoxes) {
+                this.restoreTextBoxes(drawingData.textBoxes);
+              }
+            }
+            console.log('Drawing loaded from chrome storage');
+          } else {
+            // No data in chrome storage, try localStorage
+            this.loadFromLocalStorage();
+          }
+        });
+      } catch (error) {
+        console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+        this.loadFromLocalStorage();
+      }
+    } else {
+      console.warn('Chrome storage not available, using localStorage fallback');
+      this.loadFromLocalStorage();
+    }
+  }
+
+  loadFromLocalStorage() {
+    try {
+      const savedData = localStorage.getItem(`drawtion_${this.currentPageUrl}`);
+      if (savedData) {
+        const drawingData = JSON.parse(savedData);
+        // Handle both old format (string) and new format (object)
+        if (typeof drawingData === 'string') {
+          // Old format: just image data
+          const img = new Image();
+          img.onload = () => {
+            this.ctx.drawImage(img, 0, 0);
+          };
+          img.src = drawingData;
+        } else {
+          // New format: object with image and textBoxes
+          if (drawingData.image) {
+            const img = new Image();
+            img.onload = () => {
+              this.ctx.drawImage(img, 0, 0);
+            };
+            img.src = drawingData.image;
+          }
+          if (drawingData.textBoxes) {
+            this.restoreTextBoxes(drawingData.textBoxes);
+          }
+        }
+        console.log('Drawing loaded from localStorage');
+      }
+    } catch (error) {
+      console.error('Failed to load drawing from localStorage:', error.message);
+    }
+  }
+
+  saveSettings() {
+    const settings = {
+      penWidth: this.currentPenWidth,
+      eraserWidth: this.currentEraserWidth,
+      color: this.currentColor
+    };
+
+    if (chrome && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.set({ 'drawtion_settings': settings }, () => {
+          if (chrome.runtime.lastError) {
+            localStorage.setItem('drawtion_settings', JSON.stringify(settings));
+          }
+        });
+      } catch (error) {
+        localStorage.setItem('drawtion_settings', JSON.stringify(settings));
+      }
+    } else {
+      localStorage.setItem('drawtion_settings', JSON.stringify(settings));
+    }
+  }
+
+  loadSettings() {
+    if (chrome && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.get(['drawtion_settings'], (result) => {
+          if (chrome.runtime.lastError || !result.drawtion_settings) {
+            this.loadSettingsFromLocalStorage();
+          } else {
+            this.applySettings(result.drawtion_settings);
+          }
+        });
+      } catch (error) {
+        this.loadSettingsFromLocalStorage();
+      }
+    } else {
+      this.loadSettingsFromLocalStorage();
+    }
+  }
+
+  loadSettingsFromLocalStorage() {
+    try {
+      const savedSettings = localStorage.getItem('drawtion_settings');
+      if (savedSettings) {
+        this.applySettings(JSON.parse(savedSettings));
+      }
+    } catch (error) {
+      console.error('Failed to load settings:', error.message);
+    }
+  }
+
+  applySettings(settings) {
+    if (settings.penWidth) this.currentPenWidth = settings.penWidth;
+    if (settings.eraserWidth) this.currentEraserWidth = settings.eraserWidth;
+    if (settings.color) this.currentColor = settings.color;
+  }
+
+  restoreTextBoxes(textBoxesData) {
+    this.clearTextBoxes();
+    textBoxesData.forEach(data => {
+      if (data.text && data.text.trim() && data.text !== 'Type here...') {
+        const textBox = document.createElement('div');
+        textBox.className = 'drawtion-textbox';
+        textBox.contentEditable = 'true';
+        textBox.textContent = data.text;
+        textBox.style.position = 'fixed';
+        textBox.style.left = `${data.x}px`;
+        textBox.style.top = `${data.y}px`;
+        textBox.style.zIndex = '99999';
+        textBox.style.transform = 'translate(0px, 0px)';
+        const textBoxData = {
+          id: data.id,
+          x: data.x,
+          y: data.y,
+          creationScrollX: data.creationScrollX || 0,
+          creationScrollY: data.creationScrollY || 0,
+          text: data.text,
+          element: textBox
+        };
+        this.textBoxes.push(textBoxData);
+        document.body.appendChild(textBox);
+
+        // Add delete button
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'drawtion-textbox-delete';
+        deleteBtn.innerHTML = '×';
+        deleteBtn.title = 'Delete text box';
+        deleteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          textBox.remove();
+          this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+          this.saveDrawing();
+        });
+        textBox.appendChild(deleteBtn);
+
+        textBox.addEventListener('blur', () => {
+          if (textBox.textContent.trim() === '' || textBox.textContent === 'Type here...') {
+            textBox.remove();
+            this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+          }
+          this.saveDrawing();
+        });
+        textBox.addEventListener('input', () => { textBoxData.text = textBox.textContent; });
+      }
+    });
+  }
+
+  clearTextBoxes() {
+    this.textBoxes.forEach(tb => {
+      if (tb.element) tb.element.remove();
+    });
+    this.textBoxes = [];
+  }
+}
+
+// Initialize Drawtion when the page loads
+new Drawtion(); 

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Drawtion-simple",
+  "version": "1.0",
+  "description": "Draw on any Notion page with a canvas overlay",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.notion.so/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.notion.so/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ]
+    }
+  ],
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}
