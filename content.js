@@ -679,7 +679,8 @@ class Drawtion {
 
     const drawingData = {
       image: imageData,
-      textBoxes: textBoxesData
+      textBoxes: textBoxesData,
+      timestamp: new Date().toISOString() // Add timestamp for sync comparison
     };
 
     // HYBRID STORAGE: Save to localStorage first (immediate, for performance)
@@ -725,84 +726,171 @@ class Drawtion {
     }
   }
 
-  loadSavedDrawing() {
-    // Check if chrome.storage is available and context is valid
-    if (chrome && chrome.storage && chrome.storage.local) {
-      try {
-        chrome.storage.local.get([this.currentPageUrl], (result) => {
-          if (chrome.runtime.lastError) {
-            console.warn('Chrome storage error:', chrome.runtime.lastError.message);
-            // Fallback to localStorage
-            this.loadFromLocalStorage();
-          } else if (result[this.currentPageUrl]) {
-            const drawingData = result[this.currentPageUrl];
-            // Handle both old format (string) and new format (object)
-            if (typeof drawingData === 'string') {
-              // Old format: just image data
-              const img = new Image();
-              img.onload = () => {
-                this.ctx.drawImage(img, 0, 0);
-              };
-              img.src = drawingData;
-            } else {
-              // New format: object with image and textBoxes
-              if (drawingData.image) {
-                const img = new Image();
-                img.onload = () => {
-                  this.ctx.drawImage(img, 0, 0);
-                };
-                img.src = drawingData.image;
+  async loadSavedDrawing() {
+    // HYBRID LOADING: Load from local storage first (fast), then sync with Supabase
+    let localDrawingData = null;
+    let localTimestamp = null;
+
+    // Step 1: Load from local storage first for immediate display
+    const loadLocalData = () => {
+      return new Promise((resolve) => {
+        if (chrome && chrome.storage && chrome.storage.local) {
+          try {
+            chrome.storage.local.get([this.currentPageUrl], (result) => {
+              if (chrome.runtime.lastError) {
+                console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+                // Fallback to localStorage
+                const localStorageData = this.getFromLocalStorage();
+                resolve(localStorageData);
+              } else if (result[this.currentPageUrl]) {
+                resolve(result[this.currentPageUrl]);
+              } else {
+                // No data in chrome storage, try localStorage
+                const localStorageData = this.getFromLocalStorage();
+                resolve(localStorageData);
               }
-              if (drawingData.textBoxes) {
-                this.restoreTextBoxes(drawingData.textBoxes);
-              }
-            }
-            console.log('Drawing loaded from chrome storage');
-          } else {
-            // No data in chrome storage, try localStorage
-            this.loadFromLocalStorage();
+            });
+          } catch (error) {
+            console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+            const localStorageData = this.getFromLocalStorage();
+            resolve(localStorageData);
           }
-        });
-      } catch (error) {
-        console.warn('Extension context invalidated, using localStorage fallback:', error.message);
-        this.loadFromLocalStorage();
+        } else {
+          console.warn('Chrome storage not available, using localStorage fallback');
+          const localStorageData = this.getFromLocalStorage();
+          resolve(localStorageData);
+        }
+      });
+    };
+
+    // Load local data
+    localDrawingData = await loadLocalData();
+
+    // Display local data immediately if available
+    if (localDrawingData) {
+      this.renderDrawingData(localDrawingData);
+      localTimestamp = localDrawingData.timestamp || null;
+      console.log('Drawing loaded from local storage');
+    }
+
+    // Step 2: Fetch from Supabase in the background
+    try {
+      const supabaseResponse = await this.supabaseHelper.loadDrawing(this.currentPageUrl);
+
+      if (supabaseResponse.success && supabaseResponse.data) {
+        const supabaseData = supabaseResponse.data;
+        const supabaseTimestamp = supabaseResponse.updated_at;
+
+        console.log('Drawing fetched from Supabase');
+
+        // Step 3: Compare timestamps and use the newer version
+        let shouldUseSupabaseData = false;
+
+        if (!localDrawingData) {
+          // No local data, use Supabase data
+          shouldUseSupabaseData = true;
+          console.log('No local data found, using Supabase data');
+        } else if (supabaseTimestamp && localTimestamp) {
+          // Both have timestamps, compare them
+          const supabaseDate = new Date(supabaseTimestamp);
+          const localDate = new Date(localTimestamp);
+
+          if (supabaseDate > localDate) {
+            shouldUseSupabaseData = true;
+            console.log('Supabase data is newer, updating local storage');
+          } else {
+            console.log('Local data is up to date');
+          }
+        } else if (supabaseTimestamp && !localTimestamp) {
+          // Supabase has timestamp but local doesn't, prefer Supabase
+          shouldUseSupabaseData = true;
+          console.log('Supabase data has timestamp, local data does not, using Supabase data');
+        }
+
+        // Update if Supabase data is newer
+        if (shouldUseSupabaseData) {
+          // Clear current drawing and render Supabase data
+          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+          this.clearTextBoxes();
+          this.renderDrawingData(supabaseData);
+
+          // Update local storage with Supabase data
+          const dataToStore = {
+            ...supabaseData,
+            timestamp: supabaseTimestamp
+          };
+
+          if (chrome && chrome.storage && chrome.storage.local) {
+            try {
+              chrome.storage.local.set({ [this.currentPageUrl]: dataToStore }, () => {
+                if (chrome.runtime.lastError) {
+                  this.saveToLocalStorage(dataToStore);
+                } else {
+                  console.log('Local storage updated with Supabase data');
+                }
+              });
+            } catch (error) {
+              this.saveToLocalStorage(dataToStore);
+            }
+          } else {
+            this.saveToLocalStorage(dataToStore);
+          }
+        }
+      } else if (!localDrawingData) {
+        console.log('No drawing found in local storage or Supabase');
       }
-    } else {
-      console.warn('Chrome storage not available, using localStorage fallback');
-      this.loadFromLocalStorage();
+    } catch (error) {
+      console.warn('Error fetching from Supabase:', error);
+      // If Supabase fails, we already have local data displayed (if it existed)
     }
   }
 
-  loadFromLocalStorage() {
+  getFromLocalStorage() {
     try {
       const savedData = localStorage.getItem(`drawtion_${this.currentPageUrl}`);
       if (savedData) {
         const drawingData = JSON.parse(savedData);
         // Handle both old format (string) and new format (object)
         if (typeof drawingData === 'string') {
-          // Old format: just image data
-          const img = new Image();
-          img.onload = () => {
-            this.ctx.drawImage(img, 0, 0);
+          // Old format: just image data - convert to new format
+          return {
+            image: drawingData,
+            textBoxes: [],
+            timestamp: null
           };
-          img.src = drawingData;
         } else {
           // New format: object with image and textBoxes
-          if (drawingData.image) {
-            const img = new Image();
-            img.onload = () => {
-              this.ctx.drawImage(img, 0, 0);
-            };
-            img.src = drawingData.image;
-          }
-          if (drawingData.textBoxes) {
-            this.restoreTextBoxes(drawingData.textBoxes);
-          }
+          return drawingData;
         }
-        console.log('Drawing loaded from localStorage');
       }
+      return null;
     } catch (error) {
       console.error('Failed to load drawing from localStorage:', error.message);
+      return null;
+    }
+  }
+
+  renderDrawingData(drawingData) {
+    // Handle both old format (string) and new format (object)
+    if (typeof drawingData === 'string') {
+      // Old format: just image data
+      const img = new Image();
+      img.onload = () => {
+        this.ctx.drawImage(img, 0, 0);
+      };
+      img.src = drawingData;
+    } else {
+      // New format: object with image and textBoxes
+      if (drawingData.image) {
+        const img = new Image();
+        img.onload = () => {
+          this.ctx.drawImage(img, 0, 0);
+        };
+        img.src = drawingData.image;
+      }
+      if (drawingData.textBoxes) {
+        this.restoreTextBoxes(drawingData.textBoxes);
+      }
     }
   }
 
