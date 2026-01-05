@@ -20,9 +20,16 @@
   cursor: text !important;
 }
 
+/* Text box wrapper - contains textbox and delete button */
+.drawtion-textbox-wrapper {
+  position: fixed;
+  z-index: 99999 !important;
+  will-change: transform;
+}
+
 /* Text box styles */
 .drawtion-textbox {
-  position: fixed;
+  position: relative;
   min-width: 100px;
   min-height: 30px;
   padding: 8px 12px;
@@ -38,9 +45,7 @@
   color: #1e293b !important;
   outline: none;
   cursor: text;
-  z-index: 99999 !important;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  will-change: transform;
 }
 
 .drawtion-textbox:focus {
@@ -78,7 +83,7 @@
   z-index: 1;
 }
 
-.drawtion-textbox:hover .drawtion-textbox-delete {
+.drawtion-textbox-wrapper:hover .drawtion-textbox-delete {
   display: flex;
 }
 
@@ -369,6 +374,7 @@
 .drawtion-width-slider {
   width: 100%;
   height: 6px;
+  appearance: none;
   -webkit-appearance: none;
   background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
   border-radius: 10px;

@@ -582,6 +582,17 @@ class Drawtion {
 
   createTextBox(x, y) {
     console.log('Creating text box at:', x, y);
+
+    // Create wrapper container for text box and delete button
+    const wrapper = document.createElement('div');
+    wrapper.className = 'drawtion-textbox-wrapper';
+    wrapper.style.position = 'fixed';
+    wrapper.style.left = `${x}px`;
+    wrapper.style.top = `${y}px`;
+    wrapper.style.zIndex = '99999';
+    wrapper.style.transform = 'translate(0px, 0px)';
+
+    // Create the actual text box (contentEditable)
     const textBox = document.createElement('div');
     textBox.className = 'drawtion-textbox';
     textBox.contentEditable = 'true';
@@ -591,14 +602,6 @@ class Drawtion {
     const creationScrollX = (this.scrollOffset && this.scrollOffset.x) || 0;
     const creationScrollY = (this.scrollOffset && this.scrollOffset.y) || 0;
 
-    // Position with fixed positioning and transform for scroll
-    textBox.style.position = 'fixed';
-    textBox.style.left = `${x}px`;
-    textBox.style.top = `${y}px`;
-    textBox.style.zIndex = '99999';
-    // Start with no transform - will be updated on scroll
-    textBox.style.transform = 'translate(0px, 0px)';
-
     // Store text box data with creation scroll position
     const textBoxData = {
       id: Date.now(),
@@ -606,31 +609,58 @@ class Drawtion {
       y,
       creationScrollX,
       creationScrollY,
-      element: textBox
+      element: wrapper  // Store wrapper instead of textBox
     };
     this.textBoxes.push(textBoxData);
 
-    // Add to DOM
-    document.body.appendChild(textBox);
-
-    // Add delete button
+    // Create delete button as sibling (not child) of textBox
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete';
     deleteBtn.innerHTML = '×';
     deleteBtn.title = 'Delete text box';
+    deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      textBox.remove();
+      wrapper.remove();
       this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
       this.saveDrawing();
     });
-    textBox.appendChild(deleteBtn);
+
+    // Add textBox and deleteBtn to wrapper
+    wrapper.appendChild(textBox);
+    wrapper.appendChild(deleteBtn);
+
+    // Add wrapper to DOM
+    document.body.appendChild(wrapper);
 
     // Clear placeholder text when user starts typing
+    let isPlaceholder = true;
+
+    // Clear placeholder on first keypress
     textBox.addEventListener('keydown', (e) => {
-      if (textBox.textContent === 'Type here...') {
+      if (isPlaceholder && textBox.textContent === 'Type here...') {
         textBox.textContent = '';
+        isPlaceholder = false;
       }
+    });
+
+    // Select all placeholder text when clicked
+    textBox.addEventListener('click', (e) => {
+      if (isPlaceholder && textBox.textContent === 'Type here...') {
+        const range = document.createRange();
+        range.selectNodeContents(textBox);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    });
+
+    textBox.addEventListener('input', (e) => {
+      if (isPlaceholder) {
+        isPlaceholder = false;
+      }
+      // Save the text content
+      textBoxData.text = textBox.textContent;
     });
 
     // Don't auto-focus - let user click to focus
@@ -639,16 +669,14 @@ class Drawtion {
 
     // Save on blur or content change
     textBox.addEventListener('blur', () => {
+      const actualText = textBox.textContent.trim();
+
       // Only remove if truly empty (not placeholder)
-      if (textBox.textContent.trim() === '') {
-        textBox.remove();
+      if (actualText === '' || actualText === 'Type here...') {
+        wrapper.remove();
         this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
       }
       this.saveDrawing();
-    });
-
-    textBox.addEventListener('input', () => {
-      textBoxData.text = textBox.textContent;
     });
   }
 
@@ -668,14 +696,18 @@ class Drawtion {
     const imageData = this.canvas.toDataURL('image/png');
 
     // Prepare text box data for saving
-    const textBoxesData = this.textBoxes.map(tb => ({
-      id: tb.id,
-      x: tb.x,
-      y: tb.y,
-      creationScrollX: tb.creationScrollX || 0,
-      creationScrollY: tb.creationScrollY || 0,
-      text: tb.element ? tb.element.textContent : tb.text
-    }));
+    const textBoxesData = this.textBoxes.map(tb => {
+      // tb.element is now the wrapper, so we need to find the textBox inside it
+      const textBox = tb.element ? tb.element.querySelector('.drawtion-textbox') : null;
+      return {
+        id: tb.id,
+        x: tb.x,
+        y: tb.y,
+        creationScrollX: tb.creationScrollX || 0,
+        creationScrollY: tb.creationScrollY || 0,
+        text: textBox ? textBox.textContent : tb.text
+      };
+    });
 
     const drawingData = {
       image: imageData,
@@ -990,13 +1022,23 @@ class Drawtion {
         textBox.appendChild(deleteBtn);
 
         textBox.addEventListener('blur', () => {
-          if (textBox.textContent.trim() === '' || textBox.textContent === 'Type here...') {
+          // Get only the text node content (exclude delete button)
+          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+          const actualText = textNode ? textNode.textContent.trim() : '';
+
+          if (actualText === '' || actualText === 'Type here...') {
             textBox.remove();
             this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
           }
           this.saveDrawing();
         });
-        textBox.addEventListener('input', () => { textBoxData.text = textBox.textContent; });
+
+        textBox.addEventListener('input', () => {
+          // Get only the text node content (exclude delete button)
+          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+          const actualText = textNode ? textNode.textContent : '';
+          textBoxData.text = actualText;
+        });
       }
     });
   }
