@@ -5,21 +5,24 @@
   "description": "Draw on any Notion page with a canvas overlay",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "identity"
   ],
   "host_permissions": [
-    "https://www.notion.so/*"
+    "https://www.notion.so/*",
+    "https://*.supabase.co/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background-bundle.js"
   },
   "action": {
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icon16.png",
       "48": "icon48.png",
       "128": "icon128.png"
     },
-    "default_title": "Toggle Drawtion Toolbar"
+    "default_title": "Drawtion - Sign In"
   },
   "content_scripts": [
     {
@@ -27,15 +30,27 @@
         "https://www.notion.so/*"
       ],
       "js": [
+        "supabase-helper.js",
         "content.js"
       ],
       "css": [
-        "styles.css"
+        "styles.css",
+        "login-prompt.css"
       ]
     }
   ],
   "icons": {
     "48": "icon48.png",
     "128": "icon128.png"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icon.png"
+      ],
+      "matches": [
+        "https://www.notion.so/*"
+      ]
+    }
+  ]
 }

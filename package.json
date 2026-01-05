@@ -1,0 +1,16 @@
+{
+    "name": "drawtion-simple",
+    "version": "1.0.0",
+    "description": "Draw on any Notion page with a canvas overlay",
+    "scripts": {
+        "build": "esbuild background.js --bundle --outfile=background-bundle.js --format=iife --global-name=DrawtionBackground"
+    },
+    "dependencies": {
+        "@supabase/supabase-js": "^2.39.0"
+    },
+    "devDependencies": {
+        "esbuild": "^0.19.12"
+    },
+    "author": "",
+    "license": "MIT"
+}

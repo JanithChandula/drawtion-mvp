@@ -21,10 +21,35 @@ class Drawtion {
       '#7cb342', '#c0ca33', '#fdd835', '#ffb300', '#fb8c00',
       '#f4511e', '#6d4c41', '#757575', '#bdbdbd', '#ffeb3b',
     ];
+    // Initialize Supabase helper for cloud sync
+    this.supabaseHelper = new window.SupabaseHelper();
     this.init();
   }
 
-  init() {
+  async init() {
+    // Check authentication status with retry (wait for session to load from storage)
+    let isAuthenticated = false;
+    let retries = 3;
+
+    // Retry authentication check to give time for session to load from chrome.storage
+    for (let i = 0; i < retries; i++) {
+      isAuthenticated = await this.supabaseHelper.checkAuthStatus();
+      if (isAuthenticated) {
+        break;
+      }
+      // Wait a bit before retrying (exponential backoff)
+      if (i < retries - 1) {
+        await new Promise(resolve => setTimeout(resolve, 100 * (i + 1)));
+      }
+    }
+
+    if (!isAuthenticated) {
+      // User not authenticated after retries - show login prompt
+      this.showLoginPrompt();
+      return;
+    }
+
+    // User is authenticated - proceed with normal initialization
     this.loadSettings();
     this.createCanvas();
     this.createToolbar();
@@ -33,6 +58,68 @@ class Drawtion {
     this.setupEventListeners();
     this.observeUrlChanges();
     this.setupMessageListener();
+  }
+
+  showLoginPrompt() {
+    // Create overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
+
+    // Create prompt
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt';
+    prompt.innerHTML = `
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Drawtion</h2>
+      <p>Sign in to start drawing on your Notion pages and sync across devices</p>
+      <button class="drawtion-login-btn">Sign In with Google</button>
+    `;
+
+    // Add click handler
+    const loginBtn = prompt.querySelector('.drawtion-login-btn');
+    loginBtn.addEventListener('click', async () => {
+      // Disable button and show loading state
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in...';
+
+      try {
+        // Trigger sign-in flow via background script
+        const response = await chrome.runtime.sendMessage({ action: 'signInWithGoogle' });
+
+        if (response.success) {
+          // Sign-in successful - remove prompt and initialize extension
+          overlay.remove();
+          prompt.remove();
+
+          // Re-initialize the extension with authenticated state
+          this.loadSettings();
+          this.createCanvas();
+          this.createToolbar();
+          this.createDropdown();
+          this.loadSavedDrawing();
+          this.setupEventListeners();
+          this.observeUrlChanges();
+          this.setupMessageListener();
+        } else {
+          // Sign-in failed - show error
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Sign In Failed - Try Again';
+          console.error('Sign-in error:', response.error);
+        }
+      } catch (error) {
+        console.error('Sign-in error:', error);
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In with Google';
+      }
+    });
+
+    // Add to page
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
+
+    // Store references for cleanup
+    this.loginOverlay = overlay;
+    this.loginPrompt = prompt;
   }
 
   createCanvas() {
@@ -73,6 +160,7 @@ class Drawtion {
   createToolbar() {
     this.toolbar = document.createElement('div');
     this.toolbar.className = 'drawtion-toolbar';
+    this.toolbar.style.zIndex = '100000';
     this.toolbar.innerHTML = `
       <button id="drawtion-pen" title="Pen Settings">
         <svg viewBox="0 0 24 24">
@@ -108,6 +196,7 @@ class Drawtion {
     this.dropdown = document.createElement('div');
     this.dropdown.className = 'drawtion-dropdown';
     this.dropdown.style.display = 'none';
+    this.dropdown.style.zIndex = '100000';
     this.dropdown.innerHTML = `
       <div class="drawtion-dropdown-section">
         <div class="drawtion-dropdown-label">Colors</div>
@@ -280,8 +369,21 @@ class Drawtion {
     clearButton.addEventListener('click', () => {
       if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.clearTextBoxes(); // Also clear text boxes
+        this.clearTextBoxes();
         this.saveDrawing();
+
+        // Also delete from Supabase
+        this.supabaseHelper.deleteDrawing(this.currentPageUrl)
+          .then(response => {
+            if (response.success) {
+              console.log('Drawing deleted from Supabase');
+            } else {
+              console.log('Supabase delete skipped:', response.error);
+            }
+          })
+          .catch(error => {
+            console.warn('Supabase delete error:', error);
+          });
       }
     });
 
@@ -480,6 +582,17 @@ class Drawtion {
 
   createTextBox(x, y) {
     console.log('Creating text box at:', x, y);
+
+    // Create wrapper container for text box and delete button
+    const wrapper = document.createElement('div');
+    wrapper.className = 'drawtion-textbox-wrapper';
+    wrapper.style.position = 'fixed';
+    wrapper.style.left = `${x}px`;
+    wrapper.style.top = `${y}px`;
+    wrapper.style.zIndex = '99999';
+    wrapper.style.transform = 'translate(0px, 0px)';
+
+    // Create the actual text box (contentEditable)
     const textBox = document.createElement('div');
     textBox.className = 'drawtion-textbox';
     textBox.contentEditable = 'true';
@@ -489,14 +602,6 @@ class Drawtion {
     const creationScrollX = (this.scrollOffset && this.scrollOffset.x) || 0;
     const creationScrollY = (this.scrollOffset && this.scrollOffset.y) || 0;
 
-    // Position with fixed positioning and transform for scroll
-    textBox.style.position = 'fixed';
-    textBox.style.left = `${x}px`;
-    textBox.style.top = `${y}px`;
-    textBox.style.zIndex = '99999';
-    // Start with no transform - will be updated on scroll
-    textBox.style.transform = 'translate(0px, 0px)';
-
     // Store text box data with creation scroll position
     const textBoxData = {
       id: Date.now(),
@@ -504,31 +609,58 @@ class Drawtion {
       y,
       creationScrollX,
       creationScrollY,
-      element: textBox
+      element: wrapper  // Store wrapper instead of textBox
     };
     this.textBoxes.push(textBoxData);
 
-    // Add to DOM
-    document.body.appendChild(textBox);
-
-    // Add delete button
+    // Create delete button as sibling (not child) of textBox
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete';
     deleteBtn.innerHTML = '×';
     deleteBtn.title = 'Delete text box';
+    deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      textBox.remove();
+      wrapper.remove();
       this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
       this.saveDrawing();
     });
-    textBox.appendChild(deleteBtn);
+
+    // Add textBox and deleteBtn to wrapper
+    wrapper.appendChild(textBox);
+    wrapper.appendChild(deleteBtn);
+
+    // Add wrapper to DOM
+    document.body.appendChild(wrapper);
 
     // Clear placeholder text when user starts typing
+    let isPlaceholder = true;
+
+    // Clear placeholder on first keypress
     textBox.addEventListener('keydown', (e) => {
-      if (textBox.textContent === 'Type here...') {
+      if (isPlaceholder && textBox.textContent === 'Type here...') {
         textBox.textContent = '';
+        isPlaceholder = false;
       }
+    });
+
+    // Select all placeholder text when clicked
+    textBox.addEventListener('click', (e) => {
+      if (isPlaceholder && textBox.textContent === 'Type here...') {
+        const range = document.createRange();
+        range.selectNodeContents(textBox);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    });
+
+    textBox.addEventListener('input', (e) => {
+      if (isPlaceholder) {
+        isPlaceholder = false;
+      }
+      // Save the text content
+      textBoxData.text = textBox.textContent;
     });
 
     // Don't auto-focus - let user click to focus
@@ -537,16 +669,14 @@ class Drawtion {
 
     // Save on blur or content change
     textBox.addEventListener('blur', () => {
+      const actualText = textBox.textContent.trim();
+
       // Only remove if truly empty (not placeholder)
-      if (textBox.textContent.trim() === '') {
-        textBox.remove();
+      if (actualText === '' || actualText === 'Type here...') {
+        wrapper.remove();
         this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
       }
       this.saveDrawing();
-    });
-
-    textBox.addEventListener('input', () => {
-      textBoxData.text = textBox.textContent;
     });
   }
 
@@ -566,25 +696,31 @@ class Drawtion {
     const imageData = this.canvas.toDataURL('image/png');
 
     // Prepare text box data for saving
-    const textBoxesData = this.textBoxes.map(tb => ({
-      id: tb.id,
-      x: tb.x,
-      y: tb.y,
-      text: tb.element ? tb.element.textContent : tb.text
-    }));
+    const textBoxesData = this.textBoxes.map(tb => {
+      // tb.element is now the wrapper, so we need to find the textBox inside it
+      const textBox = tb.element ? tb.element.querySelector('.drawtion-textbox') : null;
+      return {
+        id: tb.id,
+        x: tb.x,
+        y: tb.y,
+        creationScrollX: tb.creationScrollX || 0,
+        creationScrollY: tb.creationScrollY || 0,
+        text: textBox ? textBox.textContent : tb.text
+      };
+    });
 
     const drawingData = {
       image: imageData,
-      textBoxes: textBoxesData
+      textBoxes: textBoxesData,
+      timestamp: new Date().toISOString() // Add timestamp for sync comparison
     };
 
-    // Check if chrome.storage is available and context is valid
+    // HYBRID STORAGE: Save to localStorage first (immediate, for performance)
     if (chrome && chrome.storage && chrome.storage.local) {
       try {
         chrome.storage.local.set({ [this.currentPageUrl]: drawingData }, () => {
           if (chrome.runtime.lastError) {
             console.warn('Chrome storage error:', chrome.runtime.lastError.message);
-            // Fallback to localStorage
             this.saveToLocalStorage(drawingData);
           } else {
             console.log('Drawing saved to chrome storage');
@@ -598,6 +734,19 @@ class Drawtion {
       console.warn('Chrome storage not available, using localStorage fallback');
       this.saveToLocalStorage(drawingData);
     }
+
+    // HYBRID STORAGE: Also save to Supabase (background sync)
+    this.supabaseHelper.saveDrawing(this.currentPageUrl, drawingData)
+      .then(response => {
+        if (response.success) {
+          console.log('Drawing synced to Supabase');
+        } else {
+          console.log('Supabase sync skipped:', response.error);
+        }
+      })
+      .catch(error => {
+        console.warn('Supabase sync error:', error);
+      });
   }
 
   saveToLocalStorage(drawingData) {
@@ -609,84 +758,171 @@ class Drawtion {
     }
   }
 
-  loadSavedDrawing() {
-    // Check if chrome.storage is available and context is valid
-    if (chrome && chrome.storage && chrome.storage.local) {
-      try {
-        chrome.storage.local.get([this.currentPageUrl], (result) => {
-          if (chrome.runtime.lastError) {
-            console.warn('Chrome storage error:', chrome.runtime.lastError.message);
-            // Fallback to localStorage
-            this.loadFromLocalStorage();
-          } else if (result[this.currentPageUrl]) {
-            const drawingData = result[this.currentPageUrl];
-            // Handle both old format (string) and new format (object)
-            if (typeof drawingData === 'string') {
-              // Old format: just image data
-              const img = new Image();
-              img.onload = () => {
-                this.ctx.drawImage(img, 0, 0);
-              };
-              img.src = drawingData;
-            } else {
-              // New format: object with image and textBoxes
-              if (drawingData.image) {
-                const img = new Image();
-                img.onload = () => {
-                  this.ctx.drawImage(img, 0, 0);
-                };
-                img.src = drawingData.image;
+  async loadSavedDrawing() {
+    // HYBRID LOADING: Load from local storage first (fast), then sync with Supabase
+    let localDrawingData = null;
+    let localTimestamp = null;
+
+    // Step 1: Load from local storage first for immediate display
+    const loadLocalData = () => {
+      return new Promise((resolve) => {
+        if (chrome && chrome.storage && chrome.storage.local) {
+          try {
+            chrome.storage.local.get([this.currentPageUrl], (result) => {
+              if (chrome.runtime.lastError) {
+                console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+                // Fallback to localStorage
+                const localStorageData = this.getFromLocalStorage();
+                resolve(localStorageData);
+              } else if (result[this.currentPageUrl]) {
+                resolve(result[this.currentPageUrl]);
+              } else {
+                // No data in chrome storage, try localStorage
+                const localStorageData = this.getFromLocalStorage();
+                resolve(localStorageData);
               }
-              if (drawingData.textBoxes) {
-                this.restoreTextBoxes(drawingData.textBoxes);
-              }
-            }
-            console.log('Drawing loaded from chrome storage');
-          } else {
-            // No data in chrome storage, try localStorage
-            this.loadFromLocalStorage();
+            });
+          } catch (error) {
+            console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+            const localStorageData = this.getFromLocalStorage();
+            resolve(localStorageData);
           }
-        });
-      } catch (error) {
-        console.warn('Extension context invalidated, using localStorage fallback:', error.message);
-        this.loadFromLocalStorage();
+        } else {
+          console.warn('Chrome storage not available, using localStorage fallback');
+          const localStorageData = this.getFromLocalStorage();
+          resolve(localStorageData);
+        }
+      });
+    };
+
+    // Load local data
+    localDrawingData = await loadLocalData();
+
+    // Display local data immediately if available
+    if (localDrawingData) {
+      this.renderDrawingData(localDrawingData);
+      localTimestamp = localDrawingData.timestamp || null;
+      console.log('Drawing loaded from local storage');
+    }
+
+    // Step 2: Fetch from Supabase in the background
+    try {
+      const supabaseResponse = await this.supabaseHelper.loadDrawing(this.currentPageUrl);
+
+      if (supabaseResponse.success && supabaseResponse.data) {
+        const supabaseData = supabaseResponse.data;
+        const supabaseTimestamp = supabaseResponse.updated_at;
+
+        console.log('Drawing fetched from Supabase');
+
+        // Step 3: Compare timestamps and use the newer version
+        let shouldUseSupabaseData = false;
+
+        if (!localDrawingData) {
+          // No local data, use Supabase data
+          shouldUseSupabaseData = true;
+          console.log('No local data found, using Supabase data');
+        } else if (supabaseTimestamp && localTimestamp) {
+          // Both have timestamps, compare them
+          const supabaseDate = new Date(supabaseTimestamp);
+          const localDate = new Date(localTimestamp);
+
+          if (supabaseDate > localDate) {
+            shouldUseSupabaseData = true;
+            console.log('Supabase data is newer, updating local storage');
+          } else {
+            console.log('Local data is up to date');
+          }
+        } else if (supabaseTimestamp && !localTimestamp) {
+          // Supabase has timestamp but local doesn't, prefer Supabase
+          shouldUseSupabaseData = true;
+          console.log('Supabase data has timestamp, local data does not, using Supabase data');
+        }
+
+        // Update if Supabase data is newer
+        if (shouldUseSupabaseData) {
+          // Clear current drawing and render Supabase data
+          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+          this.clearTextBoxes();
+          this.renderDrawingData(supabaseData);
+
+          // Update local storage with Supabase data
+          const dataToStore = {
+            ...supabaseData,
+            timestamp: supabaseTimestamp
+          };
+
+          if (chrome && chrome.storage && chrome.storage.local) {
+            try {
+              chrome.storage.local.set({ [this.currentPageUrl]: dataToStore }, () => {
+                if (chrome.runtime.lastError) {
+                  this.saveToLocalStorage(dataToStore);
+                } else {
+                  console.log('Local storage updated with Supabase data');
+                }
+              });
+            } catch (error) {
+              this.saveToLocalStorage(dataToStore);
+            }
+          } else {
+            this.saveToLocalStorage(dataToStore);
+          }
+        }
+      } else if (!localDrawingData) {
+        console.log('No drawing found in local storage or Supabase');
       }
-    } else {
-      console.warn('Chrome storage not available, using localStorage fallback');
-      this.loadFromLocalStorage();
+    } catch (error) {
+      console.warn('Error fetching from Supabase:', error);
+      // If Supabase fails, we already have local data displayed (if it existed)
     }
   }
 
-  loadFromLocalStorage() {
+  getFromLocalStorage() {
     try {
       const savedData = localStorage.getItem(`drawtion_${this.currentPageUrl}`);
       if (savedData) {
         const drawingData = JSON.parse(savedData);
         // Handle both old format (string) and new format (object)
         if (typeof drawingData === 'string') {
-          // Old format: just image data
-          const img = new Image();
-          img.onload = () => {
-            this.ctx.drawImage(img, 0, 0);
+          // Old format: just image data - convert to new format
+          return {
+            image: drawingData,
+            textBoxes: [],
+            timestamp: null
           };
-          img.src = drawingData;
         } else {
           // New format: object with image and textBoxes
-          if (drawingData.image) {
-            const img = new Image();
-            img.onload = () => {
-              this.ctx.drawImage(img, 0, 0);
-            };
-            img.src = drawingData.image;
-          }
-          if (drawingData.textBoxes) {
-            this.restoreTextBoxes(drawingData.textBoxes);
-          }
+          return drawingData;
         }
-        console.log('Drawing loaded from localStorage');
       }
+      return null;
     } catch (error) {
       console.error('Failed to load drawing from localStorage:', error.message);
+      return null;
+    }
+  }
+
+  renderDrawingData(drawingData) {
+    // Handle both old format (string) and new format (object)
+    if (typeof drawingData === 'string') {
+      // Old format: just image data
+      const img = new Image();
+      img.onload = () => {
+        this.ctx.drawImage(img, 0, 0);
+      };
+      img.src = drawingData;
+    } else {
+      // New format: object with image and textBoxes
+      if (drawingData.image) {
+        const img = new Image();
+        img.onload = () => {
+          this.ctx.drawImage(img, 0, 0);
+        };
+        img.src = drawingData.image;
+      }
+      if (drawingData.textBoxes) {
+        this.restoreTextBoxes(drawingData.textBoxes);
+      }
     }
   }
 
@@ -786,13 +1022,23 @@ class Drawtion {
         textBox.appendChild(deleteBtn);
 
         textBox.addEventListener('blur', () => {
-          if (textBox.textContent.trim() === '' || textBox.textContent === 'Type here...') {
+          // Get only the text node content (exclude delete button)
+          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+          const actualText = textNode ? textNode.textContent.trim() : '';
+
+          if (actualText === '' || actualText === 'Type here...') {
             textBox.remove();
             this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
           }
           this.saveDrawing();
         });
-        textBox.addEventListener('input', () => { textBoxData.text = textBox.textContent; });
+
+        textBox.addEventListener('input', () => {
+          // Get only the text node content (exclude delete button)
+          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+          const actualText = textNode ? textNode.textContent : '';
+          textBoxData.text = actualText;
+        });
       }
     });
   }
@@ -807,7 +1053,38 @@ class Drawtion {
           this.dropdown.style.display = 'none';
         }
       }
+
+      if (message.action === 'SIGNED_OUT') {
+        // User signed out - clean up UI and show login prompt
+        this.handleSignOut();
+      }
     });
+  }
+
+  handleSignOut() {
+    // Hide and remove toolbar
+    if (this.toolbar) {
+      this.toolbar.remove();
+      this.toolbar = null;
+    }
+
+    // Hide and remove dropdown
+    if (this.dropdown) {
+      this.dropdown.remove();
+      this.dropdown = null;
+    }
+
+    // Clear canvas
+    if (this.canvas) {
+      this.canvas.remove();
+      this.canvas = null;
+    }
+
+    // Clear all text boxes
+    this.clearTextBoxes();
+
+    // Show login prompt
+    this.showLoginPrompt();
   }
 
   clearTextBoxes() {
