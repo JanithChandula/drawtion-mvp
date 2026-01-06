@@ -52,8 +52,9 @@ class Drawtion {
     // Check if user can draw on this page (subscription check)
     const canDrawResult = await this.supabaseHelper.canDrawOnPage(this.currentPageUrl);
 
-    if (!canDrawResult.canDraw && canDrawResult.reason === 'Page limit reached') {
-      // User is at their page limit - show upgrade prompt
+    if (!canDrawResult.canDraw &&
+      (canDrawResult.reason === 'Page limit reached' || canDrawResult.reason === 'Page limit exceeded')) {
+      // User is at/over their page limit - show upgrade prompt
       this.showUpgradePrompt(canDrawResult);
       return;
     }
@@ -564,8 +565,9 @@ class Drawtion {
     // Check if user can draw on this new page (subscription check)
     const canDrawResult = await this.supabaseHelper.canDrawOnPage(newUrl);
 
-    if (!canDrawResult.canDraw && canDrawResult.reason === 'Page limit reached') {
-      // User is at their page limit - disable drawing and show upgrade prompt
+    if (!canDrawResult.canDraw &&
+      (canDrawResult.reason === 'Page limit reached' || canDrawResult.reason === 'Page limit exceeded')) {
+      // User is at/over their page limit - disable drawing and show upgrade prompt
       this.disableDrawingTools();
       this.showUpgradePrompt(canDrawResult);
       return;

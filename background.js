@@ -120,6 +120,7 @@ async function refreshSubscriptionCache() {
         const subscriptionData = {
             userId: userId,
             is_pro: profile.is_pro,
+            subscription_status: profile.subscription_status,
             page_count: pageCount,
             page_limit: FREE_TIER_PAGE_LIMIT,
             cached_at: Date.now()
@@ -175,27 +176,39 @@ async function canDrawOnPage(pageUrl) {
             return { canDraw: true, reason: 'Pro user' };
         }
 
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { canDraw: false, reason: 'Not authenticated' };
+        // Free user - check if they're over the limit
+        // If over limit, block ALL pages (even existing ones)
+        if (status.data.page_count > FREE_TIER_PAGE_LIMIT) {
+            return {
+                canDraw: false,
+                reason: 'Page limit exceeded',
+                page_count: status.data.page_count,
+                page_limit: FREE_TIER_PAGE_LIMIT
+            };
         }
 
-        const userId = sessionData.session.user.id;
-
-        // Check if user already has a drawing on this page
-        const { data: existing } = await supabaseClient
-            .from('drawings')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl)
-            .single();
-
-        if (existing) {
-            return { canDraw: true, reason: 'Existing page' };
-        }
-
-        // Check page limit for free users
+        // At limit (exactly 5) - only allow existing pages
         if (status.data.page_count >= FREE_TIER_PAGE_LIMIT) {
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            if (!sessionData.session) {
+                return { canDraw: false, reason: 'Not authenticated' };
+            }
+
+            const userId = sessionData.session.user.id;
+
+            // Check if user already has a drawing on this page
+            const { data: existing } = await supabaseClient
+                .from('drawings')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('page_url', pageUrl)
+                .single();
+
+            if (existing) {
+                return { canDraw: true, reason: 'Existing page' };
+            }
+
+            // New page but at limit
             return {
                 canDraw: false,
                 reason: 'Page limit reached',
@@ -204,6 +217,7 @@ async function canDrawOnPage(pageUrl) {
             };
         }
 
+        // Under limit - allow
         return { canDraw: true, reason: 'Under limit' };
     } catch (error) {
         console.error('Error checking if user can draw:', error);
@@ -327,7 +341,7 @@ async function saveDrawingToSupabase(pageUrl, drawingData) {
         let isNewPage = false;
 
         if (existing) {
-            // Update existing drawing
+            // Update existing drawing - always allowed
             const { error: updateError } = await supabaseClient
                 .from('drawings')
                 .update({
@@ -338,7 +352,25 @@ async function saveDrawingToSupabase(pageUrl, drawingData) {
 
             if (updateError) throw updateError;
         } else {
-            // Insert new drawing
+            // NEW PAGE - Server-side validation required!
+            // Check subscription status directly from database (not cache)
+            const profile = await fetchUserProfile(userId);
+
+            if (!profile.is_pro) {
+                // Free user - check page limit from database
+                const pageCount = await countUserPages(userId);
+
+                if (pageCount >= FREE_TIER_PAGE_LIMIT) {
+                    return {
+                        success: false,
+                        error: 'Page limit reached',
+                        page_count: pageCount,
+                        page_limit: FREE_TIER_PAGE_LIMIT
+                    };
+                }
+            }
+
+            // User is Pro OR under the limit - allow insert
             const { error: insertError } = await supabaseClient
                 .from('drawings')
                 .insert({

@@ -11890,17 +11890,21 @@ ${suffix}`;
   var SUBSCRIPTION_CACHE_TTL = 5 * 60 * 1e3;
   async function fetchUserProfile(userId) {
     try {
-      const { data, error } = await supabaseClient.from("profiles").select("is_pro").eq("id", userId).single();
+      const { data, error } = await supabaseClient.from("profiles").select("subscription_status").eq("id", userId).single();
       if (error) {
         if (error.code === "PGRST116") {
-          return { is_pro: false };
+          return { is_pro: false, subscription_status: "free" };
         }
         throw error;
       }
-      return { is_pro: data?.is_pro || false };
+      const isPro = data?.subscription_status === "pro";
+      return {
+        is_pro: isPro,
+        subscription_status: data?.subscription_status || "free"
+      };
     } catch (error) {
       console.error("Error fetching user profile:", error);
-      return { is_pro: false };
+      return { is_pro: false, subscription_status: "free" };
     }
   }
   async function countUserPages(userId) {
@@ -11928,6 +11932,7 @@ ${suffix}`;
       const subscriptionData = {
         userId,
         is_pro: profile.is_pro,
+        subscription_status: profile.subscription_status,
         page_count: pageCount,
         page_limit: FREE_TIER_PAGE_LIMIT,
         cached_at: Date.now()
@@ -11965,16 +11970,24 @@ ${suffix}`;
       if (status.data.is_pro) {
         return { canDraw: true, reason: "Pro user" };
       }
-      const { data: sessionData } = await supabaseClient.auth.getSession();
-      if (!sessionData.session) {
-        return { canDraw: false, reason: "Not authenticated" };
-      }
-      const userId = sessionData.session.user.id;
-      const { data: existing } = await supabaseClient.from("drawings").select("id").eq("user_id", userId).eq("page_url", pageUrl).single();
-      if (existing) {
-        return { canDraw: true, reason: "Existing page" };
+      if (status.data.page_count > FREE_TIER_PAGE_LIMIT) {
+        return {
+          canDraw: false,
+          reason: "Page limit exceeded",
+          page_count: status.data.page_count,
+          page_limit: FREE_TIER_PAGE_LIMIT
+        };
       }
       if (status.data.page_count >= FREE_TIER_PAGE_LIMIT) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+          return { canDraw: false, reason: "Not authenticated" };
+        }
+        const userId = sessionData.session.user.id;
+        const { data: existing } = await supabaseClient.from("drawings").select("id").eq("user_id", userId).eq("page_url", pageUrl).single();
+        if (existing) {
+          return { canDraw: true, reason: "Existing page" };
+        }
         return {
           canDraw: false,
           reason: "Page limit reached",
@@ -12077,6 +12090,18 @@ ${suffix}`;
         if (updateError)
           throw updateError;
       } else {
+        const profile = await fetchUserProfile(userId);
+        if (!profile.is_pro) {
+          const pageCount = await countUserPages(userId);
+          if (pageCount >= FREE_TIER_PAGE_LIMIT) {
+            return {
+              success: false,
+              error: "Page limit reached",
+              page_count: pageCount,
+              page_limit: FREE_TIER_PAGE_LIMIT
+            };
+          }
+        }
         const { error: insertError } = await supabaseClient.from("drawings").insert({
           user_id: userId,
           page_url: pageUrl,
