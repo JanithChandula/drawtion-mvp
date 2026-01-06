@@ -50,7 +50,25 @@
           <p id="user-name" class="user-name"></p>
           <p id="user-email" class="user-email"></p>
         </div>
+        <span id="subscription-badge" class="subscription-badge free">Free</span>
       </div>
+
+      <!-- Subscription Status -->
+      <div id="subscription-section" class="subscription-section">
+        <div id="usage-indicator" class="usage-indicator">
+          <span id="usage-text">Loading...</span>
+          <div class="usage-bar">
+            <div id="usage-fill" class="usage-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button id="upgrade-btn" class="upgrade-btn" style="display: none;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
+          </svg>
+          Upgrade to Pro
+        </button>
+      </div>
+
       <button id="sign-out-btn" class="sign-out-btn">Sign Out</button>
     </div>
 
