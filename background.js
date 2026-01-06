@@ -72,11 +72,12 @@ async function fetchUserProfile(userId) {
             throw error;
         }
 
-        // Check if subscription_status is 'pro'
-        const isPro = data?.subscription_status === 'pro';
+        // Check if subscription_status is 'pro' or 'lifetime' (both get unlimited pages)
+        const status = data?.subscription_status || 'free';
+        const isPro = status === 'pro' || status === 'lifetime';
         return {
             is_pro: isPro,
-            subscription_status: data?.subscription_status || 'free'
+            subscription_status: status
         };
     } catch (error) {
         console.error('Error fetching user profile:', error);

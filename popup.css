@@ -192,6 +192,8 @@ body {
     text-transform: uppercase;
     letter-spacing: 0.5px;
     flex-shrink: 0;
+    align-self: flex-start;
+    margin-top: 4px;
 }
 
 .subscription-badge.free {
@@ -202,6 +204,11 @@ body {
 .subscription-badge.pro {
     background: linear-gradient(135deg, #ffd700 0%, #ffaa00 100%);
     color: #1a1a1a;
+}
+
+.subscription-badge.lifetime {
+    background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%);
+    color: white;
 }
 
 /* Subscription Section */

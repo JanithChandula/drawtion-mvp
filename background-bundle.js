@@ -11897,10 +11897,11 @@ ${suffix}`;
         }
         throw error;
       }
-      const isPro = data?.subscription_status === "pro";
+      const status = data?.subscription_status || "free";
+      const isPro = status === "pro" || status === "lifetime";
       return {
         is_pro: isPro,
-        subscription_status: data?.subscription_status || "free"
+        subscription_status: status
       };
     } catch (error) {
       console.error("Error fetching user profile:", error);

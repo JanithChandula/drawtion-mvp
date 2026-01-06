@@ -37,14 +37,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             const response = await chrome.runtime.sendMessage({ action: 'getSubscriptionStatus' });
 
             if (response.success && response.data) {
-                const { is_pro, page_count, page_limit, userId } = response.data;
+                const { is_pro, subscription_status, page_count, page_limit, userId } = response.data;
                 currentUserId = userId;
 
                 if (is_pro) {
-                    // Pro user
-                    subscriptionBadge.textContent = 'Pro';
-                    subscriptionBadge.classList.remove('free');
-                    subscriptionBadge.classList.add('pro');
+                    // Pro or Lifetime user
+                    if (subscription_status === 'lifetime') {
+                        subscriptionBadge.textContent = 'Lifetime';
+                        subscriptionBadge.classList.remove('free', 'pro');
+                        subscriptionBadge.classList.add('lifetime');
+                    } else {
+                        subscriptionBadge.textContent = 'Pro';
+                        subscriptionBadge.classList.remove('free', 'lifetime');
+                        subscriptionBadge.classList.add('pro');
+                    }
                     usageText.textContent = 'Unlimited pages';
                     usageFill.style.width = '100%';
                     usageFill.classList.add('pro');
@@ -52,7 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 } else {
                     // Free user
                     subscriptionBadge.textContent = 'Free';
-                    subscriptionBadge.classList.remove('pro');
+                    subscriptionBadge.classList.remove('pro', 'lifetime');
                     subscriptionBadge.classList.add('free');
                     usageText.textContent = `${page_count}/${page_limit} pages used`;
                     const percentage = Math.min((page_count / page_limit) * 100, 100);
