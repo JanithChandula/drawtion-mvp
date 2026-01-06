@@ -49,7 +49,16 @@ class Drawtion {
       return;
     }
 
-    // User is authenticated - proceed with normal initialization
+    // Check if user can draw on this page (subscription check)
+    const canDrawResult = await this.supabaseHelper.canDrawOnPage(this.currentPageUrl);
+
+    if (!canDrawResult.canDraw && canDrawResult.reason === 'Page limit reached') {
+      // User is at their page limit - show upgrade prompt
+      this.showUpgradePrompt(canDrawResult);
+      return;
+    }
+
+    // User is authenticated and can draw - proceed with normal initialization
     this.loadSettings();
     this.createCanvas();
     this.createToolbar();
@@ -120,6 +129,46 @@ class Drawtion {
     // Store references for cleanup
     this.loginOverlay = overlay;
     this.loginPrompt = prompt;
+  }
+
+  showUpgradePrompt(canDrawResult) {
+    // Create overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
+
+    // Create prompt
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
+    prompt.innerHTML = `
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Page Limit Reached</h2>
+      <p class="drawtion-usage-text">You've used <strong>${canDrawResult.page_count}/${canDrawResult.page_limit}</strong> pages on the free plan.</p>
+      <p>Upgrade to Pro for unlimited pages and sync across all your devices.</p>
+      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
+      <button class="drawtion-dismiss-btn">Maybe Later</button>
+    `;
+
+    // Add click handlers
+    const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
+    upgradeBtn.addEventListener('click', () => {
+      // Open pricing page with user ID
+      const pricingUrl = this.supabaseHelper.getPricingUrl();
+      window.open(pricingUrl, '_blank');
+    });
+
+    const dismissBtn = prompt.querySelector('.drawtion-dismiss-btn');
+    dismissBtn.addEventListener('click', () => {
+      overlay.remove();
+      prompt.remove();
+    });
+
+    // Add to page
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
+
+    // Store references for cleanup
+    this.upgradeOverlay = overlay;
+    this.upgradePrompt = prompt;
   }
 
   createCanvas() {
@@ -506,11 +555,25 @@ class Drawtion {
     }
   }
 
-  onUrlChanged(newUrl) {
+  async onUrlChanged(newUrl) {
     // Persist current drawing under old URL key
     this.saveDrawing();
     // Switch to new URL context
     this.currentPageUrl = newUrl;
+
+    // Check if user can draw on this new page (subscription check)
+    const canDrawResult = await this.supabaseHelper.canDrawOnPage(newUrl);
+
+    if (!canDrawResult.canDraw && canDrawResult.reason === 'Page limit reached') {
+      // User is at their page limit - disable drawing and show upgrade prompt
+      this.disableDrawingTools();
+      this.showUpgradePrompt(canDrawResult);
+      return;
+    }
+
+    // User can draw - ensure tools are enabled and load the drawing
+    this.enableDrawingTools();
+
     // Clear and load drawing for the new URL
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.loadSavedDrawing();
@@ -518,6 +581,43 @@ class Drawtion {
     // Reinitialize scroll tracking for new page
     this.reinitializeScrollTracking();
     // Keep tool state as-is; only the page key changes
+  }
+
+  disableDrawingTools() {
+    // Hide toolbar and dropdown
+    if (this.toolbar) this.toolbar.style.display = 'none';
+    if (this.dropdown) this.dropdown.style.display = 'none';
+
+    // Disable canvas interactions
+    if (this.canvas) {
+      this.canvas.classList.remove('active', 'text-mode');
+      this.canvas.style.pointerEvents = 'none';
+    }
+
+    // Reset tool states
+    this.isPenActive = false;
+    this.isEraserActive = false;
+    this.isTextActive = false;
+  }
+
+  enableDrawingTools() {
+    // Show toolbar
+    if (this.toolbar) this.toolbar.style.display = 'flex';
+
+    // Re-enable canvas (pointer-events controlled by active class)
+    if (this.canvas) {
+      this.canvas.style.pointerEvents = '';
+    }
+
+    // Remove any existing upgrade prompts
+    if (this.upgradeOverlay) {
+      this.upgradeOverlay.remove();
+      this.upgradeOverlay = null;
+    }
+    if (this.upgradePrompt) {
+      this.upgradePrompt.remove();
+      this.upgradePrompt = null;
+    }
   }
 
   reinitializeScrollTracking(retryCount = 0) {

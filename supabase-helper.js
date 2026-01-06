@@ -115,6 +115,57 @@ class SupabaseHelper {
             return { success: false, error: error.message };
         }
     }
+
+    // Get subscription status (cached)
+    async getSubscriptionStatus() {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'getSubscriptionStatus'
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error getting subscription status:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Check if user can draw on a specific page
+    async canDrawOnPage(pageUrl) {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'canDrawOnPage',
+                pageUrl: pageUrl
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error checking if can draw:', error);
+            return { canDraw: true, reason: 'Error - allowing' }; // Fail open
+        }
+    }
+
+    // Get the pricing page URL with user ID
+    getPricingUrl() {
+        if (this.currentUser && this.currentUser.id) {
+            return `https://drawtion.framer.website/pricing?uid=${this.currentUser.id}`;
+        }
+        return 'https://drawtion.framer.website/pricing';
+    }
+
+    // Refresh subscription cache
+    async refreshSubscription() {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'refreshSubscription'
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error refreshing subscription:', error);
+            return { success: false, error: error.message };
+        }
+    }
 }
 
 // Export for use in content.js

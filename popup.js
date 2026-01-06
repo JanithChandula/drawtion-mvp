@@ -14,12 +14,58 @@ document.addEventListener('DOMContentLoaded', async () => {
     const userEmail = document.getElementById('user-email');
     const errorText = document.getElementById('error-text');
 
+    // Subscription elements
+    const subscriptionBadge = document.getElementById('subscription-badge');
+    const usageText = document.getElementById('usage-text');
+    const usageFill = document.getElementById('usage-fill');
+    const upgradeBtn = document.getElementById('upgrade-btn');
+    const subscriptionSection = document.getElementById('subscription-section');
+
+    let currentUserId = null;
+
     // Show specific state
     function showState(state) {
         [loadingState, signedOutState, signedInState, errorState].forEach(s => {
             s.style.display = 'none';
         });
         state.style.display = 'block';
+    }
+
+    // Update subscription UI
+    async function updateSubscriptionUI() {
+        try {
+            const response = await chrome.runtime.sendMessage({ action: 'getSubscriptionStatus' });
+
+            if (response.success && response.data) {
+                const { is_pro, page_count, page_limit, userId } = response.data;
+                currentUserId = userId;
+
+                if (is_pro) {
+                    // Pro user
+                    subscriptionBadge.textContent = 'Pro';
+                    subscriptionBadge.classList.remove('free');
+                    subscriptionBadge.classList.add('pro');
+                    usageText.textContent = 'Unlimited pages';
+                    usageFill.style.width = '100%';
+                    usageFill.classList.add('pro');
+                    upgradeBtn.style.display = 'none';
+                } else {
+                    // Free user
+                    subscriptionBadge.textContent = 'Free';
+                    subscriptionBadge.classList.remove('pro');
+                    subscriptionBadge.classList.add('free');
+                    usageText.textContent = `${page_count}/${page_limit} pages used`;
+                    const percentage = Math.min((page_count / page_limit) * 100, 100);
+                    usageFill.style.width = `${percentage}%`;
+                    usageFill.classList.remove('pro');
+
+                    // Show upgrade button
+                    upgradeBtn.style.display = 'flex';
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching subscription status:', error);
+        }
     }
 
     // Check authentication status
@@ -32,10 +78,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (response.session && response.session.user) {
                 // User is signed in
                 const user = response.session.user;
+                currentUserId = user.id;
                 userAvatar.src = user.user_metadata?.avatar_url || user.user_metadata?.picture || '';
                 userName.textContent = user.user_metadata?.full_name || user.user_metadata?.name || 'User';
                 userEmail.textContent = user.email || '';
                 showState(signedInState);
+
+                // Fetch subscription status
+                await updateSubscriptionUI();
             } else {
                 // User is not signed in
                 showState(signedOutState);
@@ -79,6 +129,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             errorText.textContent = 'Failed to sign out';
             showState(errorState);
         }
+    });
+
+    // Upgrade button click
+    upgradeBtn.addEventListener('click', () => {
+        const pricingUrl = currentUserId
+            ? `https://drawtion.framer.website/pricing?uid=${currentUserId}`
+            : 'https://drawtion.framer.website/pricing';
+        chrome.tabs.create({ url: pricingUrl });
     });
 
     // Retry button

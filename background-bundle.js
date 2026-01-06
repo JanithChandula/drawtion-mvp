@@ -11881,9 +11881,111 @@ ${suffix}`;
   async function clearSession() {
     try {
       currentSession = null;
-      await chrome.storage.local.remove(["supabase_session"]);
+      await chrome.storage.local.remove(["supabase_session", "subscription_cache"]);
     } catch (error) {
       console.error("Error clearing session:", error);
+    }
+  }
+  var FREE_TIER_PAGE_LIMIT = 5;
+  var SUBSCRIPTION_CACHE_TTL = 5 * 60 * 1e3;
+  async function fetchUserProfile(userId) {
+    try {
+      const { data, error } = await supabaseClient.from("profiles").select("is_pro").eq("id", userId).single();
+      if (error) {
+        if (error.code === "PGRST116") {
+          return { is_pro: false };
+        }
+        throw error;
+      }
+      return { is_pro: data?.is_pro || false };
+    } catch (error) {
+      console.error("Error fetching user profile:", error);
+      return { is_pro: false };
+    }
+  }
+  async function countUserPages(userId) {
+    try {
+      const { count, error } = await supabaseClient.from("drawings").select("*", { count: "exact", head: true }).eq("user_id", userId);
+      if (error)
+        throw error;
+      return count || 0;
+    } catch (error) {
+      console.error("Error counting user pages:", error);
+      return 0;
+    }
+  }
+  async function refreshSubscriptionCache() {
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!sessionData.session) {
+        return null;
+      }
+      const userId = sessionData.session.user.id;
+      const [profile, pageCount] = await Promise.all([
+        fetchUserProfile(userId),
+        countUserPages(userId)
+      ]);
+      const subscriptionData = {
+        userId,
+        is_pro: profile.is_pro,
+        page_count: pageCount,
+        page_limit: FREE_TIER_PAGE_LIMIT,
+        cached_at: Date.now()
+      };
+      await chrome.storage.local.set({ subscription_cache: subscriptionData });
+      return subscriptionData;
+    } catch (error) {
+      console.error("Error refreshing subscription cache:", error);
+      return null;
+    }
+  }
+  async function getSubscriptionStatus() {
+    try {
+      const result = await chrome.storage.local.get(["subscription_cache"]);
+      const cache = result.subscription_cache;
+      if (cache && Date.now() - cache.cached_at < SUBSCRIPTION_CACHE_TTL) {
+        return { success: true, data: cache };
+      }
+      const freshData = await refreshSubscriptionCache();
+      if (freshData) {
+        return { success: true, data: freshData };
+      }
+      return { success: false, error: "Not authenticated" };
+    } catch (error) {
+      console.error("Error getting subscription status:", error);
+      return { success: false, error: error.message };
+    }
+  }
+  async function canDrawOnPage(pageUrl) {
+    try {
+      const status = await getSubscriptionStatus();
+      if (!status.success) {
+        return { canDraw: false, reason: "Not authenticated" };
+      }
+      if (status.data.is_pro) {
+        return { canDraw: true, reason: "Pro user" };
+      }
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!sessionData.session) {
+        return { canDraw: false, reason: "Not authenticated" };
+      }
+      const userId = sessionData.session.user.id;
+      const { data: existing } = await supabaseClient.from("drawings").select("id").eq("user_id", userId).eq("page_url", pageUrl).single();
+      if (existing) {
+        return { canDraw: true, reason: "Existing page" };
+      }
+      if (status.data.page_count >= FREE_TIER_PAGE_LIMIT) {
+        return {
+          canDraw: false,
+          reason: "Page limit reached",
+          page_count: status.data.page_count,
+          page_limit: FREE_TIER_PAGE_LIMIT
+        };
+      }
+      return { canDraw: true, reason: "Under limit" };
+    } catch (error) {
+      console.error("Error checking if user can draw:", error);
+      return { canDraw: true, reason: "Error - allowing" };
     }
   }
   async function signInWithGoogle() {
@@ -11926,6 +12028,7 @@ ${suffix}`;
       if (sessionError)
         throw sessionError;
       await saveSession(sessionData.session);
+      await refreshSubscriptionCache();
       return { success: true, session: sessionData.session };
     } catch (error) {
       console.error("Sign-in error:", error);
@@ -11965,6 +12068,7 @@ ${suffix}`;
       }
       const userId = sessionData.session.user.id;
       const { data: existing, error: fetchError } = await supabaseClient.from("drawings").select("id").eq("user_id", userId).eq("page_url", pageUrl).single();
+      let isNewPage = false;
       if (existing) {
         const { error: updateError } = await supabaseClient.from("drawings").update({
           drawing_data: drawingData,
@@ -11980,8 +12084,12 @@ ${suffix}`;
         });
         if (insertError)
           throw insertError;
+        isNewPage = true;
       }
-      return { success: true };
+      if (isNewPage) {
+        await refreshSubscriptionCache();
+      }
+      return { success: true, isNewPage };
     } catch (error) {
       console.error("Error saving drawing to Supabase:", error);
       return { success: false, error: error.message };
@@ -12046,6 +12154,20 @@ ${suffix}`;
     }
     if (message.action === "deleteDrawing") {
       deleteDrawingFromSupabase(message.pageUrl).then(sendResponse);
+      return true;
+    }
+    if (message.action === "getSubscriptionStatus") {
+      getSubscriptionStatus().then(sendResponse);
+      return true;
+    }
+    if (message.action === "canDrawOnPage") {
+      canDrawOnPage(message.pageUrl).then(sendResponse);
+      return true;
+    }
+    if (message.action === "refreshSubscription") {
+      refreshSubscriptionCache().then((data) => {
+        sendResponse({ success: !!data, data });
+      });
       return true;
     }
     if (message.action === "toggleToolbar") {
