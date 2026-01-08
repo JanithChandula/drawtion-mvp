@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const usageText = document.getElementById('usage-text');
     const usageFill = document.getElementById('usage-fill');
     const upgradeBtn = document.getElementById('upgrade-btn');
+    const refreshBtn = document.getElementById('refresh-btn');
     const subscriptionSection = document.getElementById('subscription-section');
 
     let currentUserId = null;
@@ -143,6 +144,24 @@ document.addEventListener('DOMContentLoaded', async () => {
             ? `https://drawtion.framer.website/pricing?uid=${currentUserId}`
             : 'https://drawtion.framer.website/pricing';
         chrome.tabs.create({ url: pricingUrl });
+    });
+
+    // Refresh subscription status button
+    refreshBtn.addEventListener('click', async () => {
+        // Show loading state
+        refreshBtn.classList.add('spinning');
+        usageText.textContent = 'Refreshing...';
+
+        try {
+            // Force refresh from server (bypass cache)
+            await chrome.runtime.sendMessage({ action: 'refreshSubscription' });
+            // Update UI with fresh data
+            await updateSubscriptionUI();
+        } catch (error) {
+            console.error('Error refreshing subscription:', error);
+        }
+
+        refreshBtn.classList.remove('spinning');
     });
 
     // Retry button
