@@ -670,10 +670,22 @@ class Drawtion {
   getStorageKey() {
     try {
       const url = new URL(this.currentPageUrl);
-      // Use origin + pathname as key to avoid "zombie" drawings from changing query params
-      return url.origin + url.pathname;
+      // Use origin + pathname as base key
+      let key = url.origin + url.pathname;
+
+      // SEGREGATION: Append User ID if available to prevent data mixing
+      if (this.supabaseHelper && this.supabaseHelper.currentUser && this.supabaseHelper.currentUser.id) {
+        key += `_${this.supabaseHelper.currentUser.id}`;
+      }
+
+      return key;
     } catch (e) {
-      return this.currentPageUrl;
+      // Fallback
+      let key = this.currentPageUrl;
+      if (this.supabaseHelper && this.supabaseHelper.currentUser && this.supabaseHelper.currentUser.id) {
+        key += `_${this.supabaseHelper.currentUser.id}`;
+      }
+      return key;
     }
   }
 
@@ -720,6 +732,7 @@ class Drawtion {
     this.ctx = null;
     this.isLoaded = false; // Block saves
     this.hasRendered = false; // Reset render tracking
+    this.clearTextBoxes(); // Fix leakage: Explicitly remove old text boxes
 
     // 2. Find the new scroller (Notion likely replaced it)
     // We must find the MAIN scroller, not the sidebar scroller (which is narrow)
