@@ -77,7 +77,45 @@
         </button>
       </div>
 
+      <button id="feedback-btn" class="feedback-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" />
+        </svg>
+        Send Feedback
+      </button>
+
+      <div style="margin-top: 12px;"></div>
       <button id="sign-out-btn" class="sign-out-btn">Sign Out</button>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Send Feedback</h2>
+          <p>How is your experience?</p>
+        </div>
+        
+        <div class="star-rating">
+          <input type="radio" id="star5" name="rating" value="5">
+          <label for="star5" title="5 stars"></label>
+          <input type="radio" id="star4" name="rating" value="4">
+          <label for="star4" title="4 stars"></label>
+          <input type="radio" id="star3" name="rating" value="3">
+          <label for="star3" title="3 stars"></label>
+          <input type="radio" id="star2" name="rating" value="2">
+          <label for="star2" title="2 stars"></label>
+          <input type="radio" id="star1" name="rating" value="1">
+          <label for="star1" title="1 star"></label>
+        </div>
+
+        <textarea id="feedback-message" class="feedback-textarea" placeholder="Tell us what you think..."></textarea>
+        
+        <div class="modal-actions">
+          <button id="cancel-feedback" class="modal-btn cancel-btn">Cancel</button>
+          <button id="submit-feedback" class="modal-btn submit-btn">Submit</button>
+        </div>
+      </div>
     </div>
 
     <!-- Error State -->

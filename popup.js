@@ -169,6 +169,115 @@ document.addEventListener('DOMContentLoaded', async () => {
         checkAuth();
     });
 
+
+    // Feedback handling
+    const feedbackBtn = document.getElementById('feedback-btn');
+    const feedbackModal = document.getElementById('feedback-modal');
+    const cancelFeedbackBtn = document.getElementById('cancel-feedback');
+    const submitFeedbackBtn = document.getElementById('submit-feedback');
+    const feedbackMessage = document.getElementById('feedback-message');
+    const starInputs = document.querySelectorAll('input[name="rating"]');
+
+    function resetFeedbackForm() {
+        feedbackMessage.value = '';
+        starInputs.forEach(input => input.checked = false);
+        submitFeedbackBtn.disabled = true;
+        submitFeedbackBtn.textContent = 'Submit';
+    }
+
+    // Toggle submit button based on validation
+    function validateFeedbackForm() {
+        const rating = document.querySelector('input[name="rating"]:checked');
+        const message = feedbackMessage.value.trim();
+        submitFeedbackBtn.disabled = !rating || !message;
+    }
+
+    starInputs.forEach(input => {
+        input.addEventListener('change', validateFeedbackForm);
+    });
+
+    feedbackMessage.addEventListener('input', validateFeedbackForm);
+
+    feedbackBtn.addEventListener('click', () => {
+        resetFeedbackForm();
+        feedbackModal.classList.add('active');
+    });
+
+    cancelFeedbackBtn.addEventListener('click', () => {
+        feedbackModal.classList.remove('active');
+    });
+
+    // Close modal on outside click
+    feedbackModal.addEventListener('click', (e) => {
+        if (e.target === feedbackModal) {
+            feedbackModal.classList.remove('active');
+        }
+    });
+
+    submitFeedbackBtn.addEventListener('click', async () => {
+        const ratingInput = document.querySelector('input[name="rating"]:checked');
+        if (!ratingInput) return;
+
+        const rating = parseInt(ratingInput.value);
+        const message = feedbackMessage.value.trim();
+
+        if (!message) return;
+
+        // Show loading state on button
+        submitFeedbackBtn.disabled = true;
+        submitFeedbackBtn.textContent = 'Sending...';
+
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'submitFeedback',
+                rating: rating,
+                message: message
+            });
+
+            if (chrome.runtime.lastError || !response) {
+                console.error('Connection error:', chrome.runtime.lastError);
+                submitFeedbackBtn.textContent = 'Reload Extension Needed';
+                submitFeedbackBtn.style.background = '#e53935';
+                submitFeedbackBtn.disabled = false;
+
+                // Show error message in the textarea placeholder or append a message
+                const errorMsg = document.createElement('div');
+                errorMsg.style.color = '#e53935';
+                errorMsg.style.fontSize = '12px';
+                errorMsg.style.marginTop = '8px';
+                errorMsg.style.textAlign = 'center';
+                errorMsg.textContent = 'Please go to chrome://extensions and reload Drawtion.';
+
+                // Avoid duplicates
+                const existingErr = document.querySelector('.feedback-error-msg');
+                if (existingErr) existingErr.remove();
+
+                errorMsg.className = 'feedback-error-msg';
+                document.querySelector('.modal-content').appendChild(errorMsg);
+                return;
+            }
+
+            if (response.success) {
+                // Show success feedback
+                submitFeedbackBtn.textContent = 'Sent!';
+                submitFeedbackBtn.style.background = '#4caf50';
+
+                setTimeout(() => {
+                    feedbackModal.classList.remove('active');
+                    submitFeedbackBtn.style.background = ''; // Reset color
+                }, 1000);
+            } else {
+                submitFeedbackBtn.textContent = 'Failed';
+                submitFeedbackBtn.disabled = false;
+                console.error('Feedback error:', response.error);
+            }
+        } catch (error) {
+            console.error('Error submitting feedback:', error);
+            submitFeedbackBtn.textContent = 'Error';
+            submitFeedbackBtn.disabled = false;
+        }
+    });
+
     // Initial check
     checkAuth();
 });
