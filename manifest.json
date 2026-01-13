@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Drawtion-simple",
+  "name": "Drawtion",
   "version": "1.0",
   "description": "Draw on any Notion page with a canvas overlay",
   "permissions": [

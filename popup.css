@@ -219,9 +219,50 @@ body {
     margin-bottom: 16px;
 }
 
+/* Usage Header - flex container for indicator and refresh button */
+.usage-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
 /* Usage Indicator */
 .usage-indicator {
-    margin-bottom: 12px;
+    flex: 1;
+}
+
+/* Refresh Button */
+.refresh-btn {
+    background: rgba(255, 255, 255, 0.15);
+    border: none;
+    border-radius: 6px;
+    padding: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.refresh-btn:hover {
+    background: rgba(255, 255, 255, 0.25);
+    color: white;
+}
+
+.refresh-btn.spinning svg {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .usage-indicator span {
