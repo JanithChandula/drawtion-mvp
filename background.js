@@ -453,6 +453,33 @@ async function deleteDrawingFromSupabase(pageUrl) {
     }
 }
 
+// Submit feedback to Supabase
+async function submitFeedback(rating, message) {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, error: 'Not authenticated' };
+        }
+
+        const userId = sessionData.session.user.id;
+
+        const { error } = await supabaseClient
+            .from('feedback')
+            .insert({
+                user_id: userId,
+                rating: rating,
+                message: message
+            });
+
+        if (error) throw error;
+
+        return { success: true };
+    } catch (error) {
+        console.error('Error submitting feedback:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 // Listen for messages from popup and content scripts
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'signInWithGoogle') {
@@ -484,6 +511,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (message.action === 'deleteDrawing') {
         deleteDrawingFromSupabase(message.pageUrl).then(sendResponse);
+        return true;
+    }
+
+    if (message.action === 'submitFeedback') {
+        submitFeedback(message.rating, message.message).then(sendResponse);
         return true;
     }
 
