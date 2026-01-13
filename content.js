@@ -11,6 +11,9 @@ class Drawtion {
     this.scrollContainer = null;
     this.textBoxes = [];
     this.currentPageUrl = window.location.href;
+    this.isLoaded = false; // Flag to prevent saving before loading is complete
+    this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
+    this.cachedDrawingData = null; // Store source data to allow re-rendering instead of snapshotting
     this.currentColor = '#000000';
     this.currentPenWidth = 2;
     this.currentEraserWidth = 20;
@@ -60,7 +63,77 @@ class Drawtion {
     }
 
     // User is authenticated and can draw - proceed with normal initialization
+    // User is authenticated and can draw - proceed with normal initialization
     this.loadSettings();
+
+    // Define debounce helper
+    const debounce = (func, wait) => {
+      let timeout;
+      return (...args) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(this, args), wait);
+      };
+    };
+
+    // Define resize handler early so it's available for createCanvas/reinitializeCanvas
+    this.resizeCanvasPreserve = debounce(() => {
+      if (!this.scrollContainer || !this.canvas) return;
+
+      const newW = this.scrollContainer.scrollWidth;
+      const newH = this.scrollContainer.scrollHeight;
+
+      // Only resize if dimensions changed significantly
+      if (Math.abs(newW - this.canvas.width) < 5 && Math.abs(newH - this.canvas.height) < 5) return;
+
+      console.log('Resizing canvas to match content:', newW, newH);
+
+      // CRITICAL RACE FIX: If we haven't rendered anything yet (still loading or empty),
+      // we must NOT snapshot/redraw because we might overwrite the pending load with a blank canvas.
+      if (!this.hasRendered) {
+        console.log('Resize before first render - resizing canvas without snapshot path');
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        // Restore context settings as resizing clears them
+        this.restoreContextSettings();
+        return;
+      }
+
+      // BETTER RESIZE STRATEGY: Use cached source data if available
+      // This solves the issue where a small initial canvas clips the drawing, and then
+      // a snapshot-based resize permanently loses the clipped data.
+      if (this.cachedDrawingData) {
+        console.log('Resizing using cached data re-render');
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        this.restoreContextSettings();
+
+        // Re-render the full drawing (async but robust)
+        this.renderDrawingData(this.cachedDrawingData).then(() => {
+          this.restoreContextSettings(); // Ensure settings persist after render
+        });
+        return;
+      }
+
+      // Fallback to snapshot if no cache (legacy)
+      const snapshot = new Image();
+      snapshot.src = this.canvas.toDataURL('image/png');
+      snapshot.onload = () => {
+        if (!this.ctx) return;
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        this.ctx.drawImage(snapshot, 0, 0);
+        this.restoreContextSettings();
+      };
+    }, 200);
+
+    this.restoreContextSettings = () => {
+      if (!this.ctx) return;
+      this.ctx.lineCap = 'round';
+      this.ctx.lineJoin = 'round';
+      this.ctx.strokeStyle = this.currentColor;
+      this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
+    };
+
     this.createCanvas();
     this.createToolbar();
     this.createDropdown();
@@ -68,6 +141,41 @@ class Drawtion {
     this.setupEventListeners();
     this.observeUrlChanges();
     this.setupMessageListener();
+
+    // Start a periodic check to ensure canvas stays attached (fixes SPA navigation issues)
+    this.startCanvasPersistenceCheck();
+  }
+
+  startCanvasPersistenceCheck() {
+    // Check every 1 second if the canvas is arguably attached to the current valid scroller
+    // Check every 1 second if the canvas is arguably attached to the current valid scroller
+    setInterval(() => {
+      // Find the main scroller again to compare
+      const scrollers = document.querySelectorAll('.notion-scroller');
+      let mainScroller = null;
+      let maxWidth = 0;
+      scrollers.forEach(s => {
+        if (s.clientWidth > maxWidth) {
+          maxWidth = s.clientWidth;
+          mainScroller = s;
+        }
+      });
+
+      // If we found a main scroller, check if our canvas is in it
+      const currentScroller = mainScroller;
+
+      if (currentScroller && this.canvas && !currentScroller.contains(this.canvas)) {
+        console.log('Canvas detached detected by poller - reinitializing...');
+        this.reinitializeCanvas();
+      } else if (currentScroller && !this.canvas) {
+        console.log('Canvas missing detected by poller - reinitializing...');
+        this.reinitializeCanvas();
+      } else if (currentScroller && this.scrollContainer !== currentScroller) {
+        // We are attached to a scroller, but it's not the main one anymore?
+        console.log('Attached to wrong scroller - reinitializing...');
+        this.reinitializeCanvas();
+      }
+    }, 1000);
   }
 
   showLoginPrompt() {
@@ -173,42 +281,8 @@ class Drawtion {
   }
 
   createCanvas() {
-    // Find Notion's scroll container
-    this.scrollContainer = document.querySelector('.notion-scroller') || document.body;
-
-    this.canvas = document.createElement('canvas');
-    this.canvas.className = 'drawtion-canvas';
-
-    // Size canvas to match the scrollable area
-    this.canvas.width = this.scrollContainer.scrollWidth;
-    this.canvas.height = this.scrollContainer.scrollHeight;
-
-    // Prevent context menu on canvas
-    this.canvas.addEventListener('contextmenu', (e) => {
-      if (this.isPenActive || this.isEraserActive) {
-        e.preventDefault();
-        e.stopPropagation();
-        return false;
-      }
-    });
-
-    // Append canvas to the scroll container (Sticky Note method)
-    this.scrollContainer.appendChild(this.canvas);
-
-    // Ensure canvas is positioned correctly
-    this.canvas.style.position = 'absolute';
-    this.canvas.style.top = '0';
-    this.canvas.style.left = '0';
-
-    this.ctx = this.canvas.getContext('2d');
-    this.ctx.strokeStyle = this.currentColor;
-    this.ctx.lineWidth = this.currentPenWidth;
-    this.ctx.lineCap = 'round';
-    this.ctx.lineJoin = 'round';
-
-    // Initialize scroll tracking (mostly for text boxes now)
-    this.scrollOffset = { x: 0, y: 0 };
-    this.reinitializeScrollTracking();
+    // Redirect to robust re-initialization
+    this.reinitializeCanvas();
   }
 
   createToolbar() {
@@ -427,8 +501,17 @@ class Drawtion {
       if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.clearTextBoxes();
-        this.saveDrawing();
 
+        // Explicitly clear local storage to prevent persistence zombies
+        try {
+          const storageKey = this.getStorageKey();
+          localStorage.removeItem(`drawtion_${storageKey}`);
+          console.log('Deleted local storage backup');
+        } catch (e) {
+          console.warn('Could not clear local storage');
+        }
+
+        this.saveDrawing();
         // Also delete from Supabase
         this.supabaseHelper.deleteDrawing(this.currentPageUrl)
           .then(response => {
@@ -544,69 +627,10 @@ class Drawtion {
         this.saveDrawing();
       }
     }, { capture: true });
-    // Debounce helper
-    const debounce = (func, wait) => {
-      let timeout;
-      return (...args) => {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), wait);
-      };
-    };
+    // Resize handler is now defined in init() and attached via setupResizeObserver
+    // so we don't need to define/attach it here.
 
-    // Resize handlers to keep canvas matched to viewport size and preserve drawing
-    const resizeCanvasPreserve = debounce(() => {
-      if (!this.scrollContainer) return;
-
-      const newW = this.scrollContainer.scrollWidth;
-      const newH = this.scrollContainer.scrollHeight;
-
-      // Only resize if dimensions changed significantly
-      if (Math.abs(newW - this.canvas.width) < 5 && Math.abs(newH - this.canvas.height) < 5) return;
-
-      console.log('Resizing canvas to match content:', newW, newH);
-
-      const snapshot = new Image();
-      snapshot.src = this.canvas.toDataURL('image/png');
-      snapshot.onload = () => {
-        this.canvas.width = newW;
-        this.canvas.height = newH;
-        this.ctx.drawImage(snapshot, 0, 0);
-        this.ctx.strokeStyle = this.currentColor;
-        this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
-        this.ctx.lineCap = 'round';
-        this.ctx.lineJoin = 'round';
-      };
-    }, 200); // 200ms debounce
-
-    window.addEventListener('resize', resizeCanvasPreserve);
-
-    // Detect content-driven size changes
-    // We observe the scroll container and its children to detect when content grows
-    try {
-      const ro = new ResizeObserver(() => {
-        // When any observed element changes size, check if we need to resize canvas
-        resizeCanvasPreserve();
-      });
-
-      // Observe the scroller itself (for window resize)
-      if (this.scrollContainer) {
-        ro.observe(this.scrollContainer);
-        // Observe direct children which usually hold the content that grows
-        Array.from(this.scrollContainer.children).forEach(child => {
-          ro.observe(child);
-        });
-      }
-
-      // Also observe notion-body just in case
-      ro.observe(document.body);
-
-      this._resizeObserver = ro;
-    } catch (_) {
-      // Fallback polling if ResizeObserver unavailable
-      if (!this._sizePoller) {
-        this._sizePoller = setInterval(resizeCanvasPreserve, 1000);
-      }
-    }
+    this.setupResizeObserver();
   }
 
   observeUrlChanges() {
@@ -642,33 +666,152 @@ class Drawtion {
     }
   }
 
-  async onUrlChanged(newUrl) {
-    // Persist current drawing under old URL key
-    this.saveDrawing();
-    // Switch to new URL context
+  // Helper to get sanitized storage key (ignores query params)
+  getStorageKey() {
+    try {
+      const url = new URL(this.currentPageUrl);
+      // Use origin + pathname as key to avoid "zombie" drawings from changing query params
+      return url.origin + url.pathname;
+    } catch (e) {
+      return this.currentPageUrl;
+    }
+  }
+
+  onUrlChanged(newUrl) {
+    if (newUrl === this.currentPageUrl) return;
+
+    console.log('URL Changed:', newUrl);
+
+    // CRITICAL: Disable saving immediately to prevent data corruption during transition
+    this.isLoaded = false;
     this.currentPageUrl = newUrl;
 
-    // Check if user can draw on this new page (subscription check)
-    const canDrawResult = await this.supabaseHelper.canDrawOnPage(newUrl);
+    // Check authentication and subscription again for the new page
+    this.supabaseHelper.canDrawOnPage(newUrl).then(result => {
+      if (!result.canDraw && (result.reason === 'Page limit reached' || result.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(result);
+        this.removeCanvas(); // Clean up if we can't draw
+      } else {
+        // Re-initialize for the new page context
+        this.reinitializeCanvas();
+      }
+    });
+  }
 
-    if (!canDrawResult.canDraw &&
-      (canDrawResult.reason === 'Page limit reached' || canDrawResult.reason === 'Page limit exceeded')) {
-      // User is at/over their page limit - disable drawing and show upgrade prompt
-      this.disableDrawingTools();
-      this.showUpgradePrompt(canDrawResult);
+  // Remove canvas helper
+  removeCanvas() {
+    if (this.canvas) {
+      this.canvas.remove();
+      this.canvas = null;
+    }
+    // Also remove text boxes
+    this.clearTextBoxes();
+  }
+
+  // Robust re-initialization that handles Notion's DOM destruction
+  reinitializeCanvas() {
+    console.log('Reinitializing canvas...');
+
+    // 1. Reset state
+    if (this.canvas) { // Ensure canvas exists before trying to remove it
+      this.canvas.remove();
+    }
+    this.canvas = null;
+    this.ctx = null;
+    this.isLoaded = false; // Block saves
+    this.hasRendered = false; // Reset render tracking
+
+    // 2. Find the new scroller (Notion likely replaced it)
+    // We must find the MAIN scroller, not the sidebar scroller (which is narrow)
+    const scrollers = document.querySelectorAll('.notion-scroller');
+    let bestScroller = null;
+    let maxWidth = 0;
+
+    scrollers.forEach(scroller => {
+      // The main scroller is usually the widest one
+      if (scroller.clientWidth > maxWidth) {
+        maxWidth = scroller.clientWidth;
+        bestScroller = scroller;
+      }
+    });
+
+    this.scrollContainer = bestScroller;
+
+    if (!this.scrollContainer) {
+      // If scroller isn't ready, wait and retry
+      console.log('Scroller not found, retrying initialization...');
+      setTimeout(() => this.reinitializeCanvas(), 500);
       return;
     }
 
-    // User can draw - ensure tools are enabled and load the drawing
-    this.enableDrawingTools();
+    console.log(`Attached to scroller with width: ${this.scrollContainer.clientWidth}px`);
 
-    // Clear and load drawing for the new URL
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    // 3. Create fresh canvas
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'drawtion-canvas';
+    this.canvas.style.position = 'absolute';
+    this.canvas.style.top = '0';
+    this.canvas.style.left = '0';
+    this.canvas.style.zIndex = '2147483647'; // Max z-index
+    this.canvas.style.touchAction = 'none'; // Prevent scrolling while drawing
+    this.canvas.style.userSelect = 'none';
+
+    // 4. Size it
+    this.resizeCanvasPreserve(); // This will help set initial size
+
+    // 5. Attach to DOM
+    this.scrollContainer.appendChild(this.canvas);
+    this.ctx = this.canvas.getContext('2d');
+
+    // 6. Restore Context Settings
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+    this.ctx.strokeStyle = this.currentColor;
+    this.ctx.lineWidth = this.isEraserActive ? this.currentEraserWidth : this.currentPenWidth;
+
+    // Restore active state (cursor and pointer-events) if tool was active
+    if (this.isPenActive || this.isEraserActive) {
+      this.canvas.classList.add('active');
+      this.canvas.style.cursor = 'crosshair';
+    } else if (this.isTextActive) {
+      this.canvas.classList.add('active');
+      this.canvas.classList.add('text-mode');
+    }
+
+    // 7. Re-attach Listeners
+    // We need to remove old ones first to be safe, but creating new canvas handles most of it.
+    // However, window-level listeners need care. setupEventListeners handles checks.
+    // The event listeners are attached to `window` or `document` and are not tied to the canvas element itself.
+    // So, they don't need to be re-attached here.
+    // The `setupEventListeners` method is called once during initial `init()`.
+    // this.setupEventListeners(); // REMOVED: Prevent duplicate listeners
+    this.setupResizeObserver();
+
+    // 9. Load Data
     this.loadSavedDrawing();
+  }
 
-    // Reinitialize scroll tracking for new page
-    this.reinitializeScrollTracking();
-    // Keep tool state as-is; only the page key changes
+  setupResizeObserver() {
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+    }
+
+    try {
+      const ro = new ResizeObserver(() => {
+        this.resizeCanvasPreserve();
+      });
+
+      if (this.scrollContainer) {
+        ro.observe(this.scrollContainer);
+        Array.from(this.scrollContainer.children).forEach(child => {
+          ro.observe(child);
+        });
+      }
+      ro.observe(document.body);
+      this._resizeObserver = ro;
+    } catch (_) {
+      // Ignore if not supported
+    }
   }
 
   disableDrawingTools() {
@@ -754,8 +897,9 @@ class Drawtion {
   }
 
   getCanvasCoordinates(e) {
-    // When using window-level interception, events are relative to viewport (clientX/Y)
-    // We need to map them to the canvas element's coordinate space
+    // Robust coordinate calculation relative to the canvas, regardless of event target
+    // This is necessary because we use window-level capture and e.target might be
+    // an underlying text element if pointer-events falls through
     const rect = this.canvas.getBoundingClientRect();
     return {
       x: e.clientX - rect.left,
@@ -885,6 +1029,12 @@ class Drawtion {
   }
 
   saveDrawing() {
+    // Prevent saving if we haven't finished loading yet (avoids overwriting with blank canvas)
+    if (!this.isLoaded) {
+      console.log('Skipping save: Initial load not complete');
+      return;
+    }
+
     const imageData = this.canvas.toDataURL('image/png');
 
     // Prepare text box data for saving
@@ -895,8 +1045,6 @@ class Drawtion {
         id: tb.id,
         x: tb.x,
         y: tb.y,
-        creationScrollX: tb.creationScrollX || 0,
-        creationScrollY: tb.creationScrollY || 0,
         text: textBox ? textBox.textContent : tb.text
       };
     });
@@ -907,10 +1055,12 @@ class Drawtion {
       timestamp: new Date().toISOString() // Add timestamp for sync comparison
     };
 
+    const storageKey = this.getStorageKey();
+
     // HYBRID STORAGE: Save to localStorage first (immediate, for performance)
     if (chrome && chrome.storage && chrome.storage.local) {
       try {
-        chrome.storage.local.set({ [this.currentPageUrl]: drawingData }, () => {
+        chrome.storage.local.set({ [storageKey]: drawingData }, () => {
           if (chrome.runtime.lastError) {
             console.warn('Chrome storage error:', chrome.runtime.lastError.message);
             this.saveToLocalStorage(drawingData);
@@ -928,6 +1078,7 @@ class Drawtion {
     }
 
     // HYBRID STORAGE: Also save to Supabase (background sync)
+    this.cachedDrawingData = drawingData; // Update cache for resizing
     this.supabaseHelper.saveDrawing(this.currentPageUrl, drawingData)
       .then(response => {
         if (response.success) {
@@ -943,7 +1094,8 @@ class Drawtion {
 
   saveToLocalStorage(drawingData) {
     try {
-      localStorage.setItem(`drawtion_${this.currentPageUrl}`, JSON.stringify(drawingData));
+      const storageKey = this.getStorageKey();
+      localStorage.setItem(`drawtion_${storageKey}`, JSON.stringify(drawingData));
       console.log('Drawing saved to localStorage');
     } catch (error) {
       console.error('Failed to save drawing:', error.message);
@@ -955,123 +1107,137 @@ class Drawtion {
     let localDrawingData = null;
     let localTimestamp = null;
 
-    // Step 1: Load from local storage first for immediate display
-    const loadLocalData = () => {
-      return new Promise((resolve) => {
-        if (chrome && chrome.storage && chrome.storage.local) {
-          try {
-            chrome.storage.local.get([this.currentPageUrl], (result) => {
-              if (chrome.runtime.lastError) {
-                console.warn('Chrome storage error:', chrome.runtime.lastError.message);
-                // Fallback to localStorage
-                const localStorageData = this.getFromLocalStorage();
-                resolve(localStorageData);
-              } else if (result[this.currentPageUrl]) {
-                resolve(result[this.currentPageUrl]);
-              } else {
-                // No data in chrome storage, try localStorage
-                const localStorageData = this.getFromLocalStorage();
-                resolve(localStorageData);
-              }
-            });
-          } catch (error) {
-            console.warn('Extension context invalidated, using localStorage fallback:', error.message);
-            const localStorageData = this.getFromLocalStorage();
-            resolve(localStorageData);
-          }
-        } else {
-          console.warn('Chrome storage not available, using localStorage fallback');
-          const localStorageData = this.getFromLocalStorage();
-          resolve(localStorageData);
-        }
-      });
-    };
-
-    // Load local data
-    localDrawingData = await loadLocalData();
-
-    // Display local data immediately if available
-    if (localDrawingData) {
-      this.renderDrawingData(localDrawingData);
-      localTimestamp = localDrawingData.timestamp || null;
-      console.log('Drawing loaded from local storage');
-    }
-
-    // Step 2: Fetch from Supabase in the background
+    // Ensure we unblock saving (finally block logic simulated)
     try {
-      const supabaseResponse = await this.supabaseHelper.loadDrawing(this.currentPageUrl);
-
-      if (supabaseResponse.success && supabaseResponse.data) {
-        const supabaseData = supabaseResponse.data;
-        const supabaseTimestamp = supabaseResponse.updated_at;
-
-        console.log('Drawing fetched from Supabase');
-
-        // Step 3: Compare timestamps and use the newer version
-        let shouldUseSupabaseData = false;
-
-        if (!localDrawingData) {
-          // No local data, use Supabase data
-          shouldUseSupabaseData = true;
-          console.log('No local data found, using Supabase data');
-        } else if (supabaseTimestamp && localTimestamp) {
-          // Both have timestamps, compare them
-          const supabaseDate = new Date(supabaseTimestamp);
-          const localDate = new Date(localTimestamp);
-
-          if (supabaseDate > localDate) {
-            shouldUseSupabaseData = true;
-            console.log('Supabase data is newer, updating local storage');
-          } else {
-            console.log('Local data is up to date');
-          }
-        } else if (supabaseTimestamp && !localTimestamp) {
-          // Supabase has timestamp but local doesn't, prefer Supabase
-          shouldUseSupabaseData = true;
-          console.log('Supabase data has timestamp, local data does not, using Supabase data');
-        }
-
-        // Update if Supabase data is newer
-        if (shouldUseSupabaseData) {
-          // Clear current drawing and render Supabase data
-          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-          this.clearTextBoxes();
-          this.renderDrawingData(supabaseData);
-
-          // Update local storage with Supabase data
-          const dataToStore = {
-            ...supabaseData,
-            timestamp: supabaseTimestamp
-          };
+      // Step 1: Load from local storage first for immediate display
+      const loadLocalData = () => {
+        return new Promise((resolve) => {
+          const storageKey = this.getStorageKey();
 
           if (chrome && chrome.storage && chrome.storage.local) {
             try {
-              chrome.storage.local.set({ [this.currentPageUrl]: dataToStore }, () => {
+              chrome.storage.local.get([storageKey], (result) => {
                 if (chrome.runtime.lastError) {
-                  this.saveToLocalStorage(dataToStore);
+                  console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+                  // Fallback to localStorage
+                  const localStorageData = this.getFromLocalStorage();
+                  resolve(localStorageData);
+                } else if (result[storageKey]) {
+                  resolve(result[storageKey]);
                 } else {
-                  console.log('Local storage updated with Supabase data');
+                  // No data in chrome storage, try localStorage
+                  const localStorageData = this.getFromLocalStorage();
+                  resolve(localStorageData);
                 }
               });
             } catch (error) {
-              this.saveToLocalStorage(dataToStore);
+              console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+              const localStorageData = this.getFromLocalStorage();
+              resolve(localStorageData);
             }
           } else {
-            this.saveToLocalStorage(dataToStore);
+            console.warn('Chrome storage not available, using localStorage fallback');
+            const localStorageData = this.getFromLocalStorage();
+            resolve(localStorageData);
           }
-        }
-      } else if (!localDrawingData) {
-        console.log('No drawing found in local storage or Supabase');
+        });
+      };
+
+      // Load local data
+      localDrawingData = await loadLocalData();
+
+      // Display local data immediately if available
+      if (localDrawingData) {
+        await this.renderDrawingData(localDrawingData);
+        this.cachedDrawingData = localDrawingData; // Cache local data
+        localTimestamp = localDrawingData.timestamp || null;
+        console.log('Drawing loaded from local storage');
       }
-    } catch (error) {
-      console.warn('Error fetching from Supabase:', error);
-      // If Supabase fails, we already have local data displayed (if it existed)
+
+      // Step 2: Fetch from Supabase in the background
+      try {
+        const supabaseResponse = await this.supabaseHelper.loadDrawing(this.currentPageUrl);
+
+        if (supabaseResponse.success && supabaseResponse.data) {
+          const supabaseData = supabaseResponse.data;
+          const supabaseTimestamp = supabaseResponse.updated_at;
+
+          console.log('Drawing fetched from Supabase');
+
+          // Step 3: Compare timestamps and use the newer version
+          let shouldUseSupabaseData = false;
+
+          if (!localDrawingData) {
+            // No local data, use Supabase data
+            shouldUseSupabaseData = true;
+            console.log('No local data found, using Supabase data');
+          } else if (supabaseTimestamp && localTimestamp) {
+            // Both have timestamps, compare them
+            const supabaseDate = new Date(supabaseTimestamp);
+            const localDate = new Date(localTimestamp);
+
+            if (supabaseDate > localDate) {
+              shouldUseSupabaseData = true;
+              console.log('Supabase data is newer, updating local storage');
+            } else {
+              console.log('Local data is up to date');
+            }
+          } else if (supabaseTimestamp && !localTimestamp) {
+            // Supabase has timestamp but local doesn't, prefer Supabase
+            shouldUseSupabaseData = true;
+            console.log('Supabase data has timestamp, local data does not, using Supabase data');
+          }
+
+          // Update if Supabase data is newer
+          if (shouldUseSupabaseData) {
+            // Clear current drawing and render Supabase data
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            this.clearTextBoxes();
+            await this.renderDrawingData(supabaseData);
+            this.cachedDrawingData = supabaseData; // Cache supabase data
+
+            // Update local storage with Supabase data
+            const dataToStore = {
+              ...supabaseData,
+              timestamp: supabaseTimestamp
+            };
+
+            const storageKey = this.getStorageKey();
+
+            if (chrome && chrome.storage && chrome.storage.local) {
+              try {
+                chrome.storage.local.set({ [storageKey]: dataToStore }, () => {
+                  if (chrome.runtime.lastError) {
+                    this.saveToLocalStorage(dataToStore);
+                  } else {
+                    console.log('Local storage updated with Supabase data');
+                  }
+                });
+              } catch (error) {
+                this.saveToLocalStorage(dataToStore);
+              }
+            } else {
+              this.saveToLocalStorage(dataToStore);
+            }
+          }
+        } else if (!localDrawingData) {
+          console.log('No drawing found in local storage or Supabase');
+        }
+      } catch (error) {
+        console.warn('Error fetching from Supabase:', error);
+        // If Supabase fails, we already have local data displayed (if it existed)
+      }
+    } finally {
+      // CRITICAL: Always enable saving after load attempts, even if errors occurred
+      this.isLoaded = true;
+      console.log('Initial load sequence finished, saving enabled');
     }
   }
 
   getFromLocalStorage() {
     try {
-      const savedData = localStorage.getItem(`drawtion_${this.currentPageUrl}`);
+      const storageKey = this.getStorageKey();
+      const savedData = localStorage.getItem(`drawtion_${storageKey}`);
       if (savedData) {
         const drawingData = JSON.parse(savedData);
         // Handle both old format (string) and new format (object)
@@ -1094,28 +1260,51 @@ class Drawtion {
     }
   }
 
-  renderDrawingData(drawingData) {
-    // Handle both old format (string) and new format (object)
-    if (typeof drawingData === 'string') {
-      // Old format: just image data
-      const img = new Image();
-      img.onload = () => {
-        this.ctx.drawImage(img, 0, 0);
-      };
-      img.src = drawingData;
-    } else {
-      // New format: object with image and textBoxes
-      if (drawingData.image) {
+  async renderDrawingData(drawingData) {
+    return new Promise((resolve) => {
+      // Handle both old format (string) and new format (object)
+      if (typeof drawingData === 'string') {
+        // Old format: just image data
         const img = new Image();
         img.onload = () => {
+          if (!this.ctx) return;
           this.ctx.drawImage(img, 0, 0);
+          this.hasRendered = true; // Mark as having content
+          resolve();
         };
-        img.src = drawingData.image;
+        img.onerror = resolve; // Resolve anyway to not block
+        img.src = drawingData;
+      } else {
+        // New format: object with image and textBoxes
+        let imagePromise = Promise.resolve();
+
+        if (drawingData.image) {
+          imagePromise = new Promise((imgResolve) => {
+            const img = new Image();
+            img.onload = () => {
+              if (!this.ctx) {
+                imgResolve();
+                return;
+              }
+              this.ctx.drawImage(img, 0, 0);
+              this.hasRendered = true; // Mark as having content
+              imgResolve();
+            };
+            img.onerror = imgResolve;
+            img.src = drawingData.image;
+          });
+        }
+
+        if (drawingData.textBoxes) {
+          this.restoreTextBoxes(drawingData.textBoxes);
+          if (drawingData.textBoxes.length > 0) {
+            this.hasRendered = true;
+          }
+        }
+
+        imagePromise.then(resolve);
       }
-      if (drawingData.textBoxes) {
-        this.restoreTextBoxes(drawingData.textBoxes);
-      }
-    }
+    });
   }
 
   saveSettings() {
