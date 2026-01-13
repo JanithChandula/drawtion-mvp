@@ -1,14 +1,17 @@
 /* Canvas styles */
 .drawtion-canvas {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
-  width: 3000px;
-  height: 3000px;
+  /* width and height are set dynamically by JS */
   pointer-events: none;
-  z-index: 9999;
+  z-index: 2147483647;
+  /* Max 32-bit signed integer */
   cursor: default;
   will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 
 .drawtion-canvas.active {
@@ -453,4 +456,17 @@
   font-weight: 500;
   letter-spacing: 0.3px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Global selection disabling when drawing is active */
+body.drawtion-drawing-mode * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Allow text box interaction even in drawing mode */
+body.drawtion-drawing-mode .drawtion-textbox,
+body.drawtion-drawing-mode .drawtion-textbox * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
 }

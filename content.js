@@ -179,10 +179,9 @@ class Drawtion {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'drawtion-canvas';
 
-    // Size canvas optimized for Notion's content area (~1040px wide)
-    // 3000x3000 provides excellent coverage while maintaining performance
-    this.canvas.width = 3000;
-    this.canvas.height = 3000;
+    // Size canvas to match the scrollable area
+    this.canvas.width = this.scrollContainer.scrollWidth;
+    this.canvas.height = this.scrollContainer.scrollHeight;
 
     // Prevent context menu on canvas
     this.canvas.addEventListener('contextmenu', (e) => {
@@ -193,8 +192,13 @@ class Drawtion {
       }
     });
 
-    // Append canvas to body with fixed positioning
-    document.body.appendChild(this.canvas);
+    // Append canvas to the scroll container (Sticky Note method)
+    this.scrollContainer.appendChild(this.canvas);
+
+    // Ensure canvas is positioned correctly
+    this.canvas.style.position = 'absolute';
+    this.canvas.style.top = '0';
+    this.canvas.style.left = '0';
 
     this.ctx = this.canvas.getContext('2d');
     this.ctx.strokeStyle = this.currentColor;
@@ -202,7 +206,7 @@ class Drawtion {
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
 
-    // Initialize scroll tracking with retry logic
+    // Initialize scroll tracking (mostly for text boxes now)
     this.scrollOffset = { x: 0, y: 0 };
     this.reinitializeScrollTracking();
   }
@@ -393,6 +397,9 @@ class Drawtion {
         colorPicker.value = this.currentColor;
         paletteButtons.forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
+
+        // Close dropdown on selection as requested
+        this.dropdown.style.display = 'none';
       });
     });
 
@@ -451,17 +458,53 @@ class Drawtion {
       textButton.classList.remove('active');
     });
 
-    // Drawing and text events
-    this.canvas.addEventListener('mousedown', (e) => {
+    // Drawing and text events via Window Capture Firewall
+    // This intercepts ALL events before Notion sees them when drawing tools are active
+    window.addEventListener('pointerdown', (e) => {
+      // Allow interactions with our own UI
+      if (e.target.closest('.drawtion-toolbar') ||
+        e.target.closest('.drawtion-dropdown') ||
+        e.target.closest('.drawtion-textbox-wrapper') ||
+        e.target.closest('.drawtion-login-overlay')) {
+        return;
+      }
+
       // Handle text tool
       if (this.isTextActive) {
-        // Use client coordinates directly for fixed positioning
+        // Only intercept if clicking on the canvas area/page content
+        // (logic simplified for now, assuming text tool usage implies interception)
+        // Check if we clicked on an existing text box handled by the exemption above
+
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        // Close dropdown if open
+        if (this.dropdown.style.display !== 'none') {
+          this.dropdown.style.display = 'none';
+        }
+
         this.createTextBox(e.clientX, e.clientY);
         return;
       }
 
       // Handle drawing tools
       if (!this.isPenActive && !this.isEraserActive) return;
+
+      // FIREWALL: Stop this event from reaching Notion
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      // Close dropdown if open (fix for click-outside broken by firewall)
+      if (this.dropdown.style.display !== 'none') {
+        this.dropdown.style.display = 'none';
+      }
+
+      // Capture pointer to window to track movement outside elements if needed
+      // (Using window capture is implicit for global listeners usually, but explicit capture 
+      // on canvas helps if we were binding to canvas, here we are binding to window)
+
       this.isDrawing = true;
       const coords = this.getCanvasCoordinates(e);
       if (this.isPenActive) {
@@ -470,10 +513,16 @@ class Drawtion {
       } else if (this.isEraserActive) {
         this.eraseAt(coords.x, coords.y);
       }
-    });
+    }, { capture: true });
 
-    this.canvas.addEventListener('mousemove', (e) => {
+    window.addEventListener('pointermove', (e) => {
       if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive)) return;
+
+      // FIREWALL
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
       const coords = this.getCanvasCoordinates(e);
       if (this.isPenActive) {
         this.ctx.lineTo(coords.x, coords.y);
@@ -481,20 +530,41 @@ class Drawtion {
       } else if (this.isEraserActive) {
         this.eraseAt(coords.x, coords.y);
       }
-    });
+    }, { capture: true });
 
-    this.canvas.addEventListener('mouseup', () => {
-      if (!this.isPenActive && !this.isEraserActive) return;
-      this.isDrawing = false;
-      this.saveDrawing();
-    });
+    window.addEventListener('pointerup', (e) => {
+      if (!this.isDrawing) return;
+
+      if (this.isPenActive || this.isEraserActive) {
+        // FIREWALL
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        this.isDrawing = false;
+        this.saveDrawing();
+      }
+    }, { capture: true });
+    // Debounce helper
+    const debounce = (func, wait) => {
+      let timeout;
+      return (...args) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(this, args), wait);
+      };
+    };
 
     // Resize handlers to keep canvas matched to viewport size and preserve drawing
-    const resizeCanvasPreserve = () => {
-      // Keep canvas at optimized size for Notion content
-      const newW = 3000;
-      const newH = 3000;
-      if (newW === this.canvas.width && newH === this.canvas.height) return;
+    const resizeCanvasPreserve = debounce(() => {
+      if (!this.scrollContainer) return;
+
+      const newW = this.scrollContainer.scrollWidth;
+      const newH = this.scrollContainer.scrollHeight;
+
+      // Only resize if dimensions changed significantly
+      if (Math.abs(newW - this.canvas.width) < 5 && Math.abs(newH - this.canvas.height) < 5) return;
+
+      console.log('Resizing canvas to match content:', newW, newH);
+
       const snapshot = new Image();
       snapshot.src = this.canvas.toDataURL('image/png');
       snapshot.onload = () => {
@@ -506,14 +576,30 @@ class Drawtion {
         this.ctx.lineCap = 'round';
         this.ctx.lineJoin = 'round';
       };
-    };
+    }, 200); // 200ms debounce
 
     window.addEventListener('resize', resizeCanvasPreserve);
-    // Detect content-driven size changes (SPA lazy loading, etc.)
+
+    // Detect content-driven size changes
+    // We observe the scroll container and its children to detect when content grows
     try {
-      const ro = new ResizeObserver(resizeCanvasPreserve);
-      ro.observe(document.documentElement);
+      const ro = new ResizeObserver(() => {
+        // When any observed element changes size, check if we need to resize canvas
+        resizeCanvasPreserve();
+      });
+
+      // Observe the scroller itself (for window resize)
+      if (this.scrollContainer) {
+        ro.observe(this.scrollContainer);
+        // Observe direct children which usually hold the content that grows
+        Array.from(this.scrollContainer.children).forEach(child => {
+          ro.observe(child);
+        });
+      }
+
+      // Also observe notion-body just in case
       ro.observe(document.body);
+
       this._resizeObserver = ro;
     } catch (_) {
       // Fallback polling if ResizeObserver unavailable
@@ -640,6 +726,14 @@ class Drawtion {
     // Use found container or fallback to body
     this.scrollContainer = scrollContainer || document.body;
 
+    // Ensure canvas is in the correct container (e.g. if found after retry)
+    if (this.canvas && this.canvas.parentNode !== this.scrollContainer) {
+      this.scrollContainer.appendChild(this.canvas);
+      // Trigger resize to match new container dimensions
+      const resizeEvent = new Event('resize');
+      window.dispatchEvent(resizeEvent);
+    }
+
     // Create and attach new scroll listener
     this._scrollListener = () => this.updateScrollOffset();
     this.scrollContainer.addEventListener('scroll', this._scrollListener);
@@ -652,8 +746,8 @@ class Drawtion {
     this.scrollOffset.x = this.scrollContainer.scrollLeft || 0;
     this.scrollOffset.y = this.scrollContainer.scrollTop || 0;
 
-    // Move canvas with scroll using CSS transform
-    this.canvas.style.transform = `translate(${-this.scrollOffset.x}px, ${-this.scrollOffset.y}px)`;
+    // Canvas moves naturally with the scroller, so no transform needed
+    this.canvas.style.transform = 'none';
 
     // Move text boxes with scroll - calculate relative to creation position
     this.textBoxes.forEach(textBoxData => {
@@ -666,10 +760,12 @@ class Drawtion {
   }
 
   getCanvasCoordinates(e) {
-    // Account for scroll offset - drawings are positioned relative to content
+    // When using window-level interception, events are relative to viewport (clientX/Y)
+    // We need to map them to the canvas element's coordinate space
+    const rect = this.canvas.getBoundingClientRect();
     return {
-      x: e.clientX + this.scrollOffset.x,
-      y: e.clientY + this.scrollOffset.y
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
     };
   }
 
