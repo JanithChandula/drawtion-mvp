@@ -14,6 +14,9 @@ class Drawtion {
     this.isLoaded = false; // Flag to prevent saving before loading is complete
     this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
     this.cachedDrawingData = null; // Store source data to allow re-rendering instead of snapshotting
+    this.idleTimer = null;
+    this.hasShownIdlePrompt = false;
+    this.hasShownRatePrompt = false;
     this.currentColor = '#000000';
     this.currentPenWidth = 2;
     this.currentEraserWidth = 20;
@@ -275,9 +278,195 @@ class Drawtion {
     document.body.appendChild(overlay);
     document.body.appendChild(prompt);
 
-    // Store references for cleanup
     this.upgradeOverlay = overlay;
     this.upgradePrompt = prompt;
+  }
+
+  showFreePlanWarning() {
+    console.log('[Drawtion] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
+
+    if (this.hasShownIdlePrompt) {
+      console.log('[Drawtion] Skipping free plan warning: Already shown for this page load/session');
+      return;
+    }
+
+    console.log('[Drawtion] Checking subscription for free plan warning...');
+    // Check subscription before showing
+    this.supabaseHelper.getSubscriptionStatus().then(status => {
+      console.log('[Drawtion] Subscription status received for banner:', status);
+
+      const isSuccess = status.success;
+      const isPro = status.data?.is_pro;
+      const pageCount = status.data?.page_count;
+      const isUnderLimit = pageCount < 5;
+
+      console.log(`[Drawtion] Banner conditions check: Success=${isSuccess}, IsPro=${isPro}, PageCount=${pageCount}, IsUnderLimit=${isUnderLimit}`);
+
+      if (isSuccess && !isPro && isUnderLimit) { // Only for free users under limit
+        // If already over limit, they can't draw, so this won't trigger. 
+        // But if they are barely under limit, we show this upsell.
+
+        console.log('[Drawtion] Conditions met. Showing free plan warning banner...');
+        this.hasShownIdlePrompt = true;
+
+        const banner = document.createElement('div');
+        banner.className = 'drawtion-upsell-banner';
+        banner.style.cssText = `
+          position: fixed;
+          top: 20px;
+          right: 340px; /* Positioned further left to avoid toolbar overlap */
+          z-index: 2147483647;
+          background: rgba(0, 0, 0, 0.85);
+          color: white;
+          padding: 8px 16px;
+          border-radius: 20px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          font-size: 13px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+          backdrop-filter: blur(5px);
+          transition: opacity 0.3s ease;
+          pointer-events: auto;
+        `;
+
+        banner.innerHTML = `
+          <span>Drawings not synced on Free Plan</span>
+          <button style="
+            background: #FFD700;
+            color: black;
+            border: none;
+            border-radius: 12px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+          ">Upgrade</button>
+          <button class="drawtion-banner-close" style="
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0 4px;
+            line-height: 1;
+          ">×</button>
+        `;
+
+        // Upgrade action
+        const upgradeBtn = banner.querySelector('button');
+        upgradeBtn.addEventListener('click', () => {
+          console.log('[Drawtion] Banner upgrade button clicked');
+          window.open(this.supabaseHelper.getPricingUrl(), '_blank');
+        });
+
+        // Close action
+        const closeBtn = banner.querySelector('.drawtion-banner-close');
+        closeBtn.addEventListener('click', () => {
+          console.log('[Drawtion] Banner closed by user');
+          banner.style.opacity = '0';
+          setTimeout(() => banner.remove(), 300);
+        });
+
+        document.body.appendChild(banner);
+        this.currentBanner = banner; // Store reference if we need to remove on page change
+      } else {
+        console.log('[Drawtion] Banner not shown. Reason:',
+          !isSuccess ? 'Status request failed' :
+            isPro ? 'User is Pro' :
+              !isUnderLimit ? 'Page limit reached/exceeded' : 'Unknown');
+      }
+    });
+  }
+
+  showRateUsBanner() {
+    console.log('[Drawtion] showRateUsBanner triggered.');
+
+    if (this.hasShownRatePrompt) {
+      console.log('[Drawtion] Skipping Rate Us banner: Already shown');
+      return;
+    }
+
+    this.supabaseHelper.getSubscriptionStatus().then(status => {
+      console.log('[Drawtion] Subscription status for Rate Us:', status);
+
+      const pageCount = status.data?.page_count;
+
+      if (status.success && pageCount > 0 && pageCount % 4 === 0) {
+        console.log(`[Drawtion] Page count ${pageCount} is multiple of 4. Showing Rate Us banner...`);
+        this.hasShownRatePrompt = true;
+
+        const banner = document.createElement('div');
+        banner.className = 'drawtion-rate-banner';
+        // Positioned lower than upsell banner (top: 20px) to avoid overlap
+        banner.style.cssText = `
+          position: fixed;
+          top: 70px;
+          right: 340px; 
+          z-index: 2147483647;
+          background: rgba(0, 0, 0, 0.85);
+          color: white;
+          padding: 8px 16px;
+          border-radius: 20px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          font-size: 13px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+          backdrop-filter: blur(5px);
+          transition: opacity 0.3s ease;
+          pointer-events: auto;
+        `;
+
+        banner.innerHTML = `
+          <span>Enjoying Drawtion? Please rate us!</span>
+          <button style="
+            background: #FFD700;
+            color: black;
+            border: none;
+            border-radius: 12px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+          ">Rate Us</button>
+          <button class="drawtion-rate-close" style="
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0 4px;
+            line-height: 1;
+          ">×</button>
+        `;
+
+        // Rate action
+        const rateBtn = banner.querySelector('button');
+        rateBtn.addEventListener('click', () => {
+          // Generic store URL since specific ID isn't available in context
+          const storeUrl = 'https://chromewebstore.google.com/';
+          window.open(storeUrl, '_blank');
+
+          banner.style.opacity = '0';
+          setTimeout(() => banner.remove(), 300);
+        });
+
+        // Close action
+        const closeBtn = banner.querySelector('.drawtion-rate-close');
+        closeBtn.addEventListener('click', () => {
+          banner.style.opacity = '0';
+          setTimeout(() => banner.remove(), 300);
+        });
+
+        document.body.appendChild(banner);
+        this.currentRateBanner = banner;
+      } else {
+        console.log(`[Drawtion] Rate Us condition not met. PageCount: ${pageCount}`);
+      }
+    });
   }
 
   createCanvas() {
@@ -733,6 +922,20 @@ class Drawtion {
     this.isLoaded = false; // Block saves
     this.hasRendered = false; // Reset render tracking
     this.clearTextBoxes(); // Fix leakage: Explicitly remove old text boxes
+
+    // Reset idle prompt for new page so they can see it again eventually (optional, or per session)
+    // User request implies "when user... draws... and stays idle". Usually per session is better but 
+    // resetting here allows it to show once per page which is reasonable.
+    this.hasShownIdlePrompt = false;
+    this.hasShownRatePrompt = false;
+    clearTimeout(this.idleTimer);
+
+    // Trigger upsell warning immediately on load (User Request)
+    // Trigger upsell warning immediately on load (User Request)
+    setTimeout(() => {
+      this.showFreePlanWarning();
+      this.showRateUsBanner();
+    }, 1000);
 
     // 2. Find the new scroller (Notion likely replaced it)
     // We must find the MAIN scroller, not the sidebar scroller (which is narrow)
