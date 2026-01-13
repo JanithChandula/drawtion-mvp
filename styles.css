@@ -25,9 +25,12 @@
 
 /* Text box wrapper - contains textbox and delete button */
 .drawtion-textbox-wrapper {
-  position: fixed;
-  z-index: 99999 !important;
+  position: absolute;
+  /* Changed from fixed to flow with content */
+  z-index: 2147483647 !important;
   will-change: transform;
+  pointer-events: auto !important;
+  /* Ensure interaction */
 }
 
 /* Text box styles */

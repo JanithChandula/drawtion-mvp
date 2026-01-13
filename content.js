@@ -749,14 +749,8 @@ class Drawtion {
     // Canvas moves naturally with the scroller, so no transform needed
     this.canvas.style.transform = 'none';
 
-    // Move text boxes with scroll - calculate relative to creation position
-    this.textBoxes.forEach(textBoxData => {
-      if (textBoxData.element) {
-        const deltaX = this.scrollOffset.x - (textBoxData.creationScrollX || 0);
-        const deltaY = this.scrollOffset.y - (textBoxData.creationScrollY || 0);
-        textBoxData.element.style.transform = `translate(${-deltaX}px, ${-deltaY}px)`;
-      }
-    });
+    // Text boxes now also move naturally with the scroller (absolute positioning)
+    // No manual transform update needed
   }
 
   getCanvasCoordinates(e) {
@@ -778,17 +772,24 @@ class Drawtion {
     this.ctx.restore();
   }
 
-  createTextBox(x, y) {
-    console.log('Creating text box at:', x, y);
+  createTextBox(clientX, clientY) {
+    // Calculate coordinates relative to the scroll container
+    // We can use the canvas BoundingRect to help localize the point since canvas is 
+    // top-0/left-0 in the scroll container
+    const canvasRect = this.canvas.getBoundingClientRect();
+    const x = clientX - canvasRect.left;
+    const y = clientY - canvasRect.top;
+
+    console.log('Creating text box at relative layout:', x, y);
 
     // Create wrapper container for text box and delete button
     const wrapper = document.createElement('div');
     wrapper.className = 'drawtion-textbox-wrapper';
-    wrapper.style.position = 'fixed';
+    wrapper.style.position = 'absolute'; // Changed from fixed
     wrapper.style.left = `${x}px`;
     wrapper.style.top = `${y}px`;
-    wrapper.style.zIndex = '99999';
-    wrapper.style.transform = 'translate(0px, 0px)';
+    wrapper.style.zIndex = '2147483647'; // Max z-index
+    wrapper.style.transform = 'none';
 
     // Create the actual text box (contentEditable)
     const textBox = document.createElement('div');
@@ -796,18 +797,12 @@ class Drawtion {
     textBox.contentEditable = 'true';
     textBox.textContent = 'Type here...';
 
-    // Store the scroll position when text box is created
-    const creationScrollX = (this.scrollOffset && this.scrollOffset.x) || 0;
-    const creationScrollY = (this.scrollOffset && this.scrollOffset.y) || 0;
-
-    // Store text box data with creation scroll position
+    // Store text box data
     const textBoxData = {
       id: Date.now(),
       x,
       y,
-      creationScrollX,
-      creationScrollY,
-      element: wrapper  // Store wrapper instead of textBox
+      element: wrapper
     };
     this.textBoxes.push(textBoxData);
 
@@ -817,19 +812,22 @@ class Drawtion {
     deleteBtn.innerHTML = '×';
     deleteBtn.title = 'Delete text box';
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
-    deleteBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
+    deleteBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); // prevent window firewall from eating this
       wrapper.remove();
       this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
       this.saveDrawing();
     });
 
+    // Explicitly allow interaction with delete button through firewall
+    deleteBtn.classList.add('drawtion-ui-element');
+
     // Add textBox and deleteBtn to wrapper
     wrapper.appendChild(textBox);
     wrapper.appendChild(deleteBtn);
 
-    // Add wrapper to DOM
-    document.body.appendChild(wrapper);
+    // Add wrapper to Scroll Container (not body)
+    this.scrollContainer.appendChild(wrapper);
 
     // Clear placeholder text when user starts typing
     let isPlaceholder = true;
@@ -845,11 +843,7 @@ class Drawtion {
     // Select all placeholder text when clicked
     textBox.addEventListener('click', (e) => {
       if (isPlaceholder && textBox.textContent === 'Type here...') {
-        const range = document.createRange();
-        range.selectNodeContents(textBox);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
+        document.execCommand('selectAll', false, null);
       }
     });
 
@@ -861,9 +855,9 @@ class Drawtion {
       textBoxData.text = textBox.textContent;
     });
 
-    // Don't auto-focus - let user click to focus
-    // textBox.focus();
-    // document.execCommand('selectAll', false, null);
+    // Auto-focus and select all text
+    textBox.focus();
+    document.execCommand('selectAll', false, null);
 
     // Save on blur or content change
     textBox.addEventListener('blur', () => {
@@ -1184,58 +1178,84 @@ class Drawtion {
   restoreTextBoxes(textBoxesData) {
     this.clearTextBoxes();
     textBoxesData.forEach(data => {
+      // Skip empty or default text boxes
       if (data.text && data.text.trim() && data.text !== 'Type here...') {
+
+        // Create wrapper container
+        const wrapper = document.createElement('div');
+        wrapper.className = 'drawtion-textbox-wrapper';
+        wrapper.style.position = 'absolute';
+        wrapper.style.left = `${data.x}px`;
+        wrapper.style.top = `${data.y}px`;
+        wrapper.style.zIndex = '2147483647';
+        wrapper.style.transform = 'none';
+
+        // Create the actual text box
         const textBox = document.createElement('div');
         textBox.className = 'drawtion-textbox';
         textBox.contentEditable = 'true';
         textBox.textContent = data.text;
-        textBox.style.position = 'fixed';
-        textBox.style.left = `${data.x}px`;
-        textBox.style.top = `${data.y}px`;
-        textBox.style.zIndex = '99999';
-        textBox.style.transform = 'translate(0px, 0px)';
+
+        // Reconstruct data object
         const textBoxData = {
           id: data.id,
           x: data.x,
           y: data.y,
-          creationScrollX: data.creationScrollX || 0,
-          creationScrollY: data.creationScrollY || 0,
           text: data.text,
-          element: textBox
+          element: wrapper
         };
         this.textBoxes.push(textBoxData);
-        document.body.appendChild(textBox);
 
         // Add delete button
         const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'drawtion-textbox-delete';
+        deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Add UI element class
         deleteBtn.innerHTML = '×';
         deleteBtn.title = 'Delete text box';
-        deleteBtn.addEventListener('click', (e) => {
+        deleteBtn.contentEditable = 'false';
+
+        // Use proper pointer event for delete
+        deleteBtn.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
-          textBox.remove();
+          wrapper.remove();
           this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
           this.saveDrawing();
         });
-        textBox.appendChild(deleteBtn);
 
-        textBox.addEventListener('blur', () => {
-          // Get only the text node content (exclude delete button)
+        // Add to wrapper
+        wrapper.appendChild(textBox);
+        wrapper.appendChild(deleteBtn);
+
+        // Add to Scroll Container
+        if (this.scrollContainer) {
+          this.scrollContainer.appendChild(wrapper);
+        } else {
+          document.body.appendChild(wrapper); // Fallback
+        }
+
+        // Re-attach listeners matches createTextBox logic
+
+        // 1. Click to select all (safe selection)
+        textBox.addEventListener('click', (e) => {
+          document.execCommand('selectAll', false, null);
+        });
+
+        // 2. Input listener to update data
+        textBox.addEventListener('input', () => {
           const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
-          const actualText = textNode ? textNode.textContent.trim() : '';
+          const actualText = textNode ? textNode.textContent : textBox.textContent;
+          textBoxData.text = actualText;
+        });
+
+        // 3. Blur listener to save/cleanup
+        textBox.addEventListener('blur', () => {
+          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+          const actualText = textNode ? textNode.textContent.trim() : textBox.textContent.trim();
 
           if (actualText === '' || actualText === 'Type here...') {
-            textBox.remove();
+            wrapper.remove();
             this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
           }
           this.saveDrawing();
-        });
-
-        textBox.addEventListener('input', () => {
-          // Get only the text node content (exclude delete button)
-          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
-          const actualText = textNode ? textNode.textContent : '';
-          textBoxData.text = actualText;
         });
       }
     });
