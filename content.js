@@ -600,6 +600,9 @@ class Drawtion {
       // Show color section, hide if eraser
       const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
       if (colorSection) colorSection.style.display = 'block';
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for pen
+
       // Update slider to pen width
       widthSlider.value = this.currentPenWidth;
       this.ctx.lineWidth = this.currentPenWidth;
@@ -627,21 +630,58 @@ class Drawtion {
       // Hide color section when eraser is active
       const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
       if (colorSection) colorSection.style.display = willShow ? 'none' : 'block';
+
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for eraser
+
       // Update slider to eraser width
       widthSlider.value = this.currentEraserWidth;
     });
 
     // Text button toggle
-    textButton.addEventListener('click', () => {
-      this.isTextActive = !this.isTextActive;
+    textButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rect = textButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+
+      const willShow = !this.isTextActive || this.dropdown.style.display === 'none';
+
+      // Toggle logic
+      if (this.isTextActive && this.dropdown.style.display !== 'none') {
+        // If already active and dropdown open, maybe close dropdown?
+        // But usually clicking tool again toggles it off.
+        // Let's stick to standard toggle behavior:
+        this.isTextActive = false;
+        this.dropdown.style.display = 'none';
+      } else {
+        this.isTextActive = true;
+        // Show dropdown for color selection
+        this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+        this.dropdown.style.left = `${left}px`;
+        this.dropdown.style.display = 'block';
+
+        // Update UI
+        const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+        if (colorSection) colorSection.style.display = 'block';
+
+        // Hide thickness section for text (optional, but good UX since slider doesn't affect text size yet)
+        const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+        if (thicknessSection) thicknessSection.style.display = 'none';
+      }
+
       this.isPenActive = false;
       this.isEraserActive = false;
+
       this.canvas.classList.toggle('active', this.isTextActive);
       this.canvas.classList.toggle('text-mode', this.isTextActive);
+
       textButton.classList.toggle('active', this.isTextActive);
       penButton.classList.remove('active');
       eraserButton.classList.remove('active');
-      this.dropdown.style.display = 'none';
     });
 
     // Hide dropdown on outside click, do not deactivate pen/eraser
@@ -1156,12 +1196,14 @@ class Drawtion {
     textBox.className = 'drawtion-textbox';
     textBox.contentEditable = 'true';
     textBox.textContent = 'Type here...';
+    textBox.style.color = this.currentColor; // Apply selected color
 
     // Store text box data
     const textBoxData = {
       id: Date.now(),
       x,
       y,
+      color: this.currentColor, // Store color
       element: wrapper
     };
     this.textBoxes.push(textBoxData);
@@ -1261,6 +1303,7 @@ class Drawtion {
         id: tb.id,
         x: tb.x,
         y: tb.y,
+        color: tb.color || '#1e293b', // Save color with fallback
         text: textBox ? textBox.textContent : tb.text
       };
     });
@@ -1598,6 +1641,7 @@ class Drawtion {
         // Create the actual text box
         const textBox = document.createElement('div');
         textBox.className = 'drawtion-textbox';
+        textBox.style.color = data.color || '#1e293b'; // Restore color with fallback
         textBox.contentEditable = 'true';
         textBox.textContent = data.text;
 
