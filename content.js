@@ -283,6 +283,37 @@ class Drawtion {
     this.upgradePrompt = prompt;
   }
 
+  showFeatureLockedPrompt(featureName) {
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
+
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
+    prompt.innerHTML = `
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Unlock ${featureName}</h2>
+      <p>The ${featureName} is available exclusively on the Pro plan.</p>
+      <p>Upgrade to Pro to access all advanced tools and sync across devices.</p>
+      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
+      <button class="drawtion-dismiss-btn">Maybe Later</button>
+    `;
+
+    const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
+    upgradeBtn.addEventListener('click', () => {
+      const pricingUrl = this.supabaseHelper.getPricingUrl();
+      window.open(pricingUrl, '_blank');
+    });
+
+    const dismissBtn = prompt.querySelector('.drawtion-dismiss-btn');
+    dismissBtn.addEventListener('click', () => {
+      overlay.remove();
+      prompt.remove();
+    });
+
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
+  }
+
   showFreePlanWarning() {
     console.log('[Drawtion] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
 
@@ -603,6 +634,7 @@ class Drawtion {
       this.isEraserActive = false;
       this.isTextActive = false;
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
       penButton.classList.toggle('active', willShow);
       arrowButton.classList.remove('active');
@@ -620,8 +652,16 @@ class Drawtion {
     });
 
     // Arrow button toggle
-    arrowButton.addEventListener('click', (e) => {
+    arrowButton.addEventListener('click', async (e) => {
       e.stopPropagation();
+
+      // FEATURE GATE: Check if user is Pro
+      const status = await this.supabaseHelper.getSubscriptionStatus();
+      if (status.success && !status.data.is_pro) {
+        this.showFeatureLockedPrompt('Arrow Tool');
+        return;
+      }
+
       const rect = arrowButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -639,6 +679,7 @@ class Drawtion {
       this.isTextActive = false;
 
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
 
       arrowButton.classList.toggle('active', willShow);
@@ -678,6 +719,7 @@ class Drawtion {
       this.isArrowActive = false;
       this.isTextActive = false;
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
       eraserButton.classList.toggle('active', willShow);
       penButton.classList.remove('active');
