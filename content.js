@@ -1231,6 +1231,13 @@ class Drawtion {
     // Add wrapper to Scroll Container (not body)
     this.scrollContainer.appendChild(wrapper);
 
+    // Stop propagation of events to Notion to ensure effective editing
+    ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut'].forEach(eventType => {
+      wrapper.addEventListener(eventType, (e) => {
+        e.stopPropagation();
+      });
+    });
+
     // Clear placeholder text when user starts typing
     let isPlaceholder = true;
 
@@ -1680,6 +1687,13 @@ class Drawtion {
         } else {
           document.body.appendChild(wrapper); // Fallback
         }
+
+        // Stop propagation of events to Notion
+        ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut'].forEach(eventType => {
+          wrapper.addEventListener(eventType, (e) => {
+            e.stopPropagation();
+          });
+        });
 
         // Re-attach listeners matches createTextBox logic
 
