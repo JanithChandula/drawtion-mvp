@@ -895,12 +895,12 @@ class Drawtion {
     }
   }
 
-  // Helper to get sanitized storage key (ignores query params)
+  // Helper to get sanitized storage key (INCLUDES query params)
   getStorageKey() {
     try {
       const url = new URL(this.currentPageUrl);
-      // Use origin + pathname as base key
-      let key = url.origin + url.pathname;
+      // Use origin + pathname + search as base key to differentiate views
+      let key = url.origin + url.pathname + url.search;
 
       // SEGREGATION: Append User ID if available to prevent data mixing
       if (this.supabaseHelper && this.supabaseHelper.currentUser && this.supabaseHelper.currentUser.id) {
