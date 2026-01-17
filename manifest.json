@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Drawtion",
+  "name": "JotLayer - Draw on Notion",
   "version": "1.0",
-  "description": "Draw on any Notion page with a canvas overlay",
+  "description": "Jot down ideas, sketch, and annotate directly on Notion pages with a floating layer.",
   "permissions": [
     "storage",
     "activeTab",
@@ -22,7 +22,7 @@
       "48": "icon48.png",
       "128": "icon128.png"
     },
-    "default_title": "Drawtion - Sign In"
+    "default_title": "JotLayer - Sign In"
   },
   "content_scripts": [
     {
