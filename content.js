@@ -1350,9 +1350,11 @@ class Drawtion {
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // prevent window firewall from eating this
-      wrapper.remove();
-      this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
-      this.saveDrawing();
+      if (wrapper.parentNode) {
+        wrapper.remove();
+        this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+        this.saveDrawing();
+      }
     });
 
     // Explicitly allow interaction with delete button through firewall
