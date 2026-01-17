@@ -1791,6 +1791,7 @@ class Drawtion {
           id: data.id,
           x: data.x,
           y: data.y,
+          color: data.color || '#1e293b',
           text: data.text,
           element: wrapper
         };
