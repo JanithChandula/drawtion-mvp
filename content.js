@@ -18,6 +18,7 @@ class Drawtion {
     this.idleTimer = null;
     this.hasShownIdlePrompt = false;
     this.hasShownRatePrompt = false;
+    this.pagePermission = null; // Store permission status
     this.currentColor = '#000000';
     this.currentPenWidth = 2;
     this.currentEraserWidth = 20;
@@ -59,12 +60,8 @@ class Drawtion {
     // Check if user can draw on this page (subscription check)
     const canDrawResult = await this.supabaseHelper.canDrawOnPage(this.currentPageUrl);
 
-    if (!canDrawResult.canDraw &&
-      (canDrawResult.reason === 'Page limit reached' || canDrawResult.reason === 'Page limit exceeded')) {
-      // User is at/over their page limit - show upgrade prompt
-      this.showUpgradePrompt(canDrawResult);
-      return;
-    }
+    // Allow tool initialization but store restrictions
+    this.pagePermission = canDrawResult;
 
     // User is authenticated and can draw - proceed with normal initialization
     // User is authenticated and can draw - proceed with normal initialization
@@ -619,6 +616,13 @@ class Drawtion {
     // Pen button toggle
     penButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = penButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -654,6 +658,13 @@ class Drawtion {
     // Arrow button toggle
     arrowButton.addEventListener('click', async (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
 
       // FEATURE GATE: Check if user is Pro
       const status = await this.supabaseHelper.getSubscriptionStatus();
@@ -704,6 +715,13 @@ class Drawtion {
     // Eraser button toggle
     eraserButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = eraserButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -739,6 +757,13 @@ class Drawtion {
     // Text button toggle
     textButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = textButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -1063,13 +1088,9 @@ class Drawtion {
 
     // Check authentication and subscription again for the new page
     this.supabaseHelper.canDrawOnPage(newUrl).then(result => {
-      if (!result.canDraw && (result.reason === 'Page limit reached' || result.reason === 'Page limit exceeded')) {
-        this.showUpgradePrompt(result);
-        this.removeCanvas(); // Clean up if we can't draw
-      } else {
-        // Re-initialize for the new page context
-        this.reinitializeCanvas();
-      }
+      this.pagePermission = result;
+      // Re-initialize for the new page context regardless of permission (tools will be locked)
+      this.reinitializeCanvas();
     });
   }
 
