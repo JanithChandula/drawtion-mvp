@@ -188,8 +188,8 @@ class Drawtion {
     const prompt = document.createElement('div');
     prompt.className = 'drawtion-login-prompt';
     prompt.innerHTML = `
-      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
-      <h2>Drawtion</h2>
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>JotLayer</h2>
       <p>Sign in to start drawing on your Notion pages and sync across devices</p>
       <button class="drawtion-login-btn">Sign In with Google</button>
     `;
@@ -250,7 +250,7 @@ class Drawtion {
     const prompt = document.createElement('div');
     prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
     prompt.innerHTML = `
-      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
       <h2>Page Limit Reached</h2>
       <p class="drawtion-usage-text">You've used <strong>${canDrawResult.page_count}/${canDrawResult.page_limit}</strong> pages on the free plan.</p>
       <p>Upgrade to Pro for unlimited pages and sync across all your devices.</p>
@@ -287,7 +287,7 @@ class Drawtion {
     const prompt = document.createElement('div');
     prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
     prompt.innerHTML = `
-      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
       <h2>Unlock ${featureName}</h2>
       <p>The ${featureName} is available exclusively on the Pro plan.</p>
       <p>Upgrade to Pro to access all advanced tools and sync across devices.</p>
@@ -312,30 +312,30 @@ class Drawtion {
   }
 
   showFreePlanWarning() {
-    console.log('[Drawtion] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
+    console.log('[JotLayer] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
 
     if (this.hasShownIdlePrompt) {
-      console.log('[Drawtion] Skipping free plan warning: Already shown for this page load/session');
+      console.log('[JotLayer] Skipping free plan warning: Already shown for this page load/session');
       return;
     }
 
-    console.log('[Drawtion] Checking subscription for free plan warning...');
+    console.log('[JotLayer] Checking subscription for free plan warning...');
     // Check subscription before showing
     this.supabaseHelper.getSubscriptionStatus().then(status => {
-      console.log('[Drawtion] Subscription status received for banner:', status);
+      console.log('[JotLayer] Subscription status received for banner:', status);
 
       const isSuccess = status.success;
       const isPro = status.data?.is_pro;
       const pageCount = status.data?.page_count;
       const isUnderLimit = pageCount < 5;
 
-      console.log(`[Drawtion] Banner conditions check: Success=${isSuccess}, IsPro=${isPro}, PageCount=${pageCount}, IsUnderLimit=${isUnderLimit}`);
+      console.log(`[JotLayer] Banner conditions check: Success=${isSuccess}, IsPro=${isPro}, PageCount=${pageCount}, IsUnderLimit=${isUnderLimit}`);
 
       if (isSuccess && !isPro && isUnderLimit) { // Only for free users under limit
         // If already over limit, they can't draw, so this won't trigger. 
         // But if they are barely under limit, we show this upsell.
 
-        console.log('[Drawtion] Conditions met. Showing free plan warning banner...');
+        console.log('[JotLayer] Conditions met. Showing free plan warning banner...');
         this.hasShownIdlePrompt = true;
 
         const banner = document.createElement('div');
@@ -386,14 +386,14 @@ class Drawtion {
         // Upgrade action
         const upgradeBtn = banner.querySelector('button');
         upgradeBtn.addEventListener('click', () => {
-          console.log('[Drawtion] Banner upgrade button clicked');
+          console.log('[JotLayer] Banner upgrade button clicked');
           window.open(this.supabaseHelper.getPricingUrl(), '_blank');
         });
 
         // Close action
         const closeBtn = banner.querySelector('.drawtion-banner-close');
         closeBtn.addEventListener('click', () => {
-          console.log('[Drawtion] Banner closed by user');
+          console.log('[JotLayer] Banner closed by user');
           banner.style.opacity = '0';
           setTimeout(() => banner.remove(), 300);
         });
@@ -401,7 +401,7 @@ class Drawtion {
         document.body.appendChild(banner);
         this.currentBanner = banner; // Store reference if we need to remove on page change
       } else {
-        console.log('[Drawtion] Banner not shown. Reason:',
+        console.log('[JotLayer] Banner not shown. Reason:',
           !isSuccess ? 'Status request failed' :
             isPro ? 'User is Pro' :
               !isUnderLimit ? 'Page limit reached/exceeded' : 'Unknown');
