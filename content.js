@@ -6,6 +6,7 @@ class Drawtion {
     this.isPenActive = false;
     this.isEraserActive = false;
     this.isTextActive = false;
+    this.isArrowActive = false; // New state
     this.toolbar = null;
     this.dropdown = null;
     this.scrollContainer = null;
@@ -17,6 +18,7 @@ class Drawtion {
     this.idleTimer = null;
     this.hasShownIdlePrompt = false;
     this.hasShownRatePrompt = false;
+    this.pagePermission = null; // Store permission status
     this.currentColor = '#000000';
     this.currentPenWidth = 2;
     this.currentEraserWidth = 20;
@@ -58,12 +60,8 @@ class Drawtion {
     // Check if user can draw on this page (subscription check)
     const canDrawResult = await this.supabaseHelper.canDrawOnPage(this.currentPageUrl);
 
-    if (!canDrawResult.canDraw &&
-      (canDrawResult.reason === 'Page limit reached' || canDrawResult.reason === 'Page limit exceeded')) {
-      // User is at/over their page limit - show upgrade prompt
-      this.showUpgradePrompt(canDrawResult);
-      return;
-    }
+    // Allow tool initialization but store restrictions
+    this.pagePermission = canDrawResult;
 
     // User is authenticated and can draw - proceed with normal initialization
     // User is authenticated and can draw - proceed with normal initialization
@@ -282,6 +280,37 @@ class Drawtion {
     this.upgradePrompt = prompt;
   }
 
+  showFeatureLockedPrompt(featureName) {
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
+
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
+    prompt.innerHTML = `
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Unlock ${featureName}</h2>
+      <p>The ${featureName} is available exclusively on the Pro plan.</p>
+      <p>Upgrade to Pro to access all advanced tools and sync across devices.</p>
+      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
+      <button class="drawtion-dismiss-btn">Maybe Later</button>
+    `;
+
+    const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
+    upgradeBtn.addEventListener('click', () => {
+      const pricingUrl = this.supabaseHelper.getPricingUrl();
+      window.open(pricingUrl, '_blank');
+    });
+
+    const dismissBtn = prompt.querySelector('.drawtion-dismiss-btn');
+    dismissBtn.addEventListener('click', () => {
+      overlay.remove();
+      prompt.remove();
+    });
+
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
+  }
+
   showFreePlanWarning() {
     console.log('[Drawtion] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
 
@@ -484,6 +513,11 @@ class Drawtion {
           <path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25z"/>
         </svg>
       </button>
+      <button id="drawtion-arrow" title="Arrow Tool">
+        <svg viewBox="0 0 24 24">
+          <path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4z"/>
+        </svg>
+      </button>
       <button id="drawtion-eraser" title="Eraser">
         <svg viewBox="0 0 24 24">
           <path d="M16.24 11.51l-4.75-4.75 2.12-2.12c.78-.78 2.05-.78 2.83 0l1.92 1.92c.78.78.78 2.05 0 2.83l-2.12 2.12zm-1.41 1.41l-8.09 8.09c-.39.39-1.02.39-1.41 0l-1.09-1.09c-.39-.39-.39-1.02 0-1.41l8.09-8.09 2.5 2.5zm6.19-7.61c1.17 1.17 1.17 3.07 0 4.24l-9.19 9.19c-.39.39-1.02.39-1.41 0l-3.18-3.18c-.39-.39-.39-1.02 0-1.41l9.19-9.19c1.17-1.17 3.07-1.17 4.24 0z"/>
@@ -570,6 +604,7 @@ class Drawtion {
 
   setupEventListeners() {
     const penButton = this.toolbar.querySelector('#drawtion-pen');
+    const arrowButton = this.toolbar.querySelector('#drawtion-arrow');
     const eraserButton = this.toolbar.querySelector('#drawtion-eraser');
     const textButton = this.toolbar.querySelector('#drawtion-text');
     const clearButton = this.toolbar.querySelector('#drawtion-clear');
@@ -581,6 +616,13 @@ class Drawtion {
     // Pen button toggle
     penButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = penButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -592,11 +634,16 @@ class Drawtion {
       this.dropdown.style.left = `${left}px`;
       this.dropdown.style.display = willShow ? 'block' : 'none';
       this.isPenActive = willShow;
+      this.isArrowActive = false; // Reset arrow
       this.isEraserActive = false;
+      this.isTextActive = false;
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
       penButton.classList.toggle('active', willShow);
+      arrowButton.classList.remove('active');
       eraserButton.classList.remove('active');
+      textButton.classList.remove('active');
       // Show color section, hide if eraser
       const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
       if (colorSection) colorSection.style.display = 'block';
@@ -608,9 +655,73 @@ class Drawtion {
       this.ctx.lineWidth = this.currentPenWidth;
     });
 
+    // Arrow button toggle
+    arrowButton.addEventListener('click', async (e) => {
+      e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
+
+      // FEATURE GATE: Check if user is Pro
+      const status = await this.supabaseHelper.getSubscriptionStatus();
+      if (status.success && !status.data.is_pro) {
+        this.showFeatureLockedPrompt('Arrow Tool');
+        return;
+      }
+
+      const rect = arrowButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+      const willShow = this.dropdown.style.display === 'none' || !this.isArrowActive;
+      this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+      this.dropdown.style.left = `${left}px`;
+      this.dropdown.style.display = willShow ? 'block' : 'none';
+
+      this.isArrowActive = willShow;
+      this.isPenActive = false;
+      this.isEraserActive = false;
+      this.isTextActive = false;
+
+      this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
+      this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
+
+      arrowButton.classList.toggle('active', willShow);
+      penButton.classList.remove('active');
+      eraserButton.classList.remove('active');
+      textButton.classList.remove('active');
+
+      // Show color section
+      const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+      if (colorSection) colorSection.style.display = 'block';
+
+      // Hide thickness for arrow (using default/pen width logic is usually fine but let's hide for simplicity or use pen width)
+      // Decision: Use pen width setting for arrow too, so Show thickness section
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex';
+
+      // Update slider to pen width (shared)
+      widthSlider.value = this.currentPenWidth;
+      this.ctx.lineWidth = this.currentPenWidth;
+    });
+
     // Eraser button toggle
     eraserButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = eraserButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -623,10 +734,15 @@ class Drawtion {
       this.dropdown.style.display = willShow ? 'block' : 'none';
       this.isEraserActive = willShow;
       this.isPenActive = false;
+      this.isArrowActive = false;
+      this.isTextActive = false;
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
       eraserButton.classList.toggle('active', willShow);
       penButton.classList.remove('active');
+      arrowButton.classList.remove('active');
+      textButton.classList.remove('active');
       // Hide color section when eraser is active
       const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
       if (colorSection) colorSection.style.display = willShow ? 'none' : 'block';
@@ -641,6 +757,13 @@ class Drawtion {
     // Text button toggle
     textButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = textButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -674,6 +797,7 @@ class Drawtion {
       }
 
       this.isPenActive = false;
+      this.isArrowActive = false;
       this.isEraserActive = false;
 
       this.canvas.classList.toggle('active', this.isTextActive);
@@ -682,6 +806,7 @@ class Drawtion {
       textButton.classList.toggle('active', this.isTextActive);
       penButton.classList.remove('active');
       eraserButton.classList.remove('active');
+      arrowButton.classList.remove('active');
     });
 
     // Hide dropdown on outside click, do not deactivate pen/eraser
@@ -716,7 +841,7 @@ class Drawtion {
     // Thickness slider
     widthSlider.addEventListener('input', (e) => {
       const newWidth = parseInt(e.target.value);
-      if (this.isPenActive) {
+      if (this.isPenActive || this.isArrowActive) { // Update for both
         this.currentPenWidth = newWidth;
         this.ctx.lineWidth = this.currentPenWidth;
       } else if (this.isEraserActive) {
@@ -762,10 +887,12 @@ class Drawtion {
       this.dropdown.style.display = 'none';
       // Deactivate all tools
       this.isPenActive = false;
+      this.isArrowActive = false;
       this.isEraserActive = false;
       this.isTextActive = false;
       this.canvas.classList.remove('active', 'text-mode');
       penButton.classList.remove('active');
+      arrowButton.classList.remove('active');
       eraserButton.classList.remove('active');
       textButton.classList.remove('active');
     });
@@ -801,7 +928,7 @@ class Drawtion {
       }
 
       // Handle drawing tools
-      if (!this.isPenActive && !this.isEraserActive) return;
+      if (!this.isPenActive && !this.isEraserActive && !this.isArrowActive) return;
 
       // FIREWALL: Stop this event from reaching Notion
       e.preventDefault();
@@ -819,16 +946,22 @@ class Drawtion {
 
       this.isDrawing = true;
       const coords = this.getCanvasCoordinates(e);
+      this.startX = coords.x; // Store start for arrow
+      this.startY = coords.y;
+
       if (this.isPenActive) {
         this.ctx.beginPath();
         this.ctx.moveTo(coords.x, coords.y);
       } else if (this.isEraserActive) {
         this.eraseAt(coords.x, coords.y);
+      } else if (this.isArrowActive) {
+        // Prepare preview snapshot
+        this.snapshot = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
       }
     }, { capture: true });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive)) return;
+      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive && !this.isArrowActive)) return;
 
       // FIREWALL
       e.preventDefault();
@@ -841,25 +974,51 @@ class Drawtion {
         this.ctx.stroke();
       } else if (this.isEraserActive) {
         this.eraseAt(coords.x, coords.y);
+      } else if (this.isArrowActive) {
+        // Restore snapshot to clear previous frame of arrow preview
+        if (this.snapshot) {
+          this.ctx.putImageData(this.snapshot, 0, 0);
+        }
+        this.drawArrow(this.ctx, this.startX, this.startY, coords.x, coords.y);
       }
     }, { capture: true });
 
     window.addEventListener('pointerup', (e) => {
       if (!this.isDrawing) return;
 
-      if (this.isPenActive || this.isEraserActive) {
+      if (this.isPenActive || this.isEraserActive || this.isArrowActive) {
         // FIREWALL
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+
         this.isDrawing = false;
+        this.snapshot = null;
         this.saveDrawing();
       }
-    }, { capture: true });
-    // Resize handler is now defined in init() and attached via setupResizeObserver
-    // so we don't need to define/attach it here.
+    }, { capture: true }); // Capture helps ensure we get the up event even if something tries to stop it
+  }
 
-    this.setupResizeObserver();
+
+  // Helper to draw an arrow
+  drawArrow(ctx, fromx, fromy, tox, toy) {
+    const headlen = 15; // length of head in pixels
+    const dx = tox - fromx;
+    const dy = toy - fromy;
+    const angle = Math.atan2(dy, dx);
+
+    ctx.beginPath();
+    ctx.moveTo(fromx, fromy);
+    ctx.lineTo(tox, toy);
+    ctx.stroke();
+
+    // Draw Arrowhead
+    ctx.beginPath();
+    ctx.moveTo(tox, toy);
+    ctx.lineTo(tox - headlen * Math.cos(angle - Math.PI / 6), toy - headlen * Math.sin(angle - Math.PI / 6));
+    ctx.moveTo(tox, toy);
+    ctx.lineTo(tox - headlen * Math.cos(angle + Math.PI / 6), toy - headlen * Math.sin(angle + Math.PI / 6));
+    ctx.stroke();
   }
 
   observeUrlChanges() {
@@ -929,13 +1088,9 @@ class Drawtion {
 
     // Check authentication and subscription again for the new page
     this.supabaseHelper.canDrawOnPage(newUrl).then(result => {
-      if (!result.canDraw && (result.reason === 'Page limit reached' || result.reason === 'Page limit exceeded')) {
-        this.showUpgradePrompt(result);
-        this.removeCanvas(); // Clean up if we can't draw
-      } else {
-        // Re-initialize for the new page context
-        this.reinitializeCanvas();
-      }
+      this.pagePermission = result;
+      // Re-initialize for the new page context regardless of permission (tools will be locked)
+      this.reinitializeCanvas();
     });
   }
 
@@ -1017,7 +1172,7 @@ class Drawtion {
 
     // 5. Attach to DOM
     this.scrollContainer.appendChild(this.canvas);
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
 
     // 6. Restore Context Settings
     this.ctx.lineCap = 'round';
@@ -1216,9 +1371,11 @@ class Drawtion {
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // prevent window firewall from eating this
-      wrapper.remove();
-      this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
-      this.saveDrawing();
+      if (wrapper.parentNode) {
+        wrapper.remove();
+        this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+        this.saveDrawing();
+      }
     });
 
     // Explicitly allow interaction with delete button through firewall
@@ -1230,6 +1387,13 @@ class Drawtion {
 
     // Add wrapper to Scroll Container (not body)
     this.scrollContainer.appendChild(wrapper);
+
+    // Stop propagation of events to Notion to ensure effective editing
+    ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut'].forEach(eventType => {
+      wrapper.addEventListener(eventType, (e) => {
+        e.stopPropagation();
+      });
+    });
 
     // Clear placeholder text when user starts typing
     let isPlaceholder = true;
@@ -1650,6 +1814,7 @@ class Drawtion {
           id: data.id,
           x: data.x,
           y: data.y,
+          color: data.color || '#1e293b',
           text: data.text,
           element: wrapper
         };
@@ -1680,6 +1845,13 @@ class Drawtion {
         } else {
           document.body.appendChild(wrapper); // Fallback
         }
+
+        // Stop propagation of events to Notion
+        ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut'].forEach(eventType => {
+          wrapper.addEventListener(eventType, (e) => {
+            e.stopPropagation();
+          });
+        });
 
         // Re-attach listeners matches createTextBox logic
 
