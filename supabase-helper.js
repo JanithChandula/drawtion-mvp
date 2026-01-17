@@ -148,9 +148,9 @@ class SupabaseHelper {
     // Get the pricing page URL with user ID
     getPricingUrl() {
         if (this.currentUser && this.currentUser.id) {
-            return `https://drawtion.framer.website/pricing?uid=${this.currentUser.id}`;
+            return `https://www.jotlayer.com/pricing?uid=${this.currentUser.id}`;
         }
-        return 'https://drawtion.framer.website/pricing';
+        return 'https://www.jotlayer.com/pricing';
     }
 
     // Refresh subscription cache
