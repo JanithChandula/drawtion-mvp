@@ -141,8 +141,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Upgrade button click
     upgradeBtn.addEventListener('click', () => {
         const pricingUrl = currentUserId
-            ? `https://drawtion.framer.website/pricing?uid=${currentUserId}`
-            : 'https://drawtion.framer.website/pricing';
+            ? `https://www.jotlayer.com/pricing?uid=${currentUserId}`
+            : 'https://www.jotlayer.com/pricing';
         chrome.tabs.create({ url: pricingUrl });
     });
 
