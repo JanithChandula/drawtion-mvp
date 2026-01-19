@@ -450,7 +450,7 @@ class Drawtion {
         `;
 
         banner.innerHTML = `
-          <span>Enjoying Drawtion? Please rate us!</span>
+          <span>Enjoying JotLayer? Please rate us!</span>
           <button style="
             background: #FFD700;
             color: black;
