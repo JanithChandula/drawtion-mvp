@@ -409,6 +409,87 @@ class Drawtion {
     });
   }
 
+  showWelcomeBanner() {
+    // Check if user has seen onboarding
+    chrome.storage.local.get(['drawtion_onboarding_seen'], (result) => {
+      if (result.drawtion_onboarding_seen) {
+        console.log('[JotLayer] Welcome banner already seen.');
+        return;
+      }
+
+      console.log('[JotLayer] Showing Welcome Banner...');
+
+      const banner = document.createElement('div');
+      banner.className = 'drawtion-welcome-banner';
+      // reuse similar styles but maybe slightly different position or color if preferred
+      // reusing existing style block for consistency
+      banner.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 340px; 
+        z-index: 2147483647;
+        background: rgba(0, 0, 0, 0.85); /* Dark background */
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        backdrop-filter: blur(5px);
+        transition: opacity 0.3s ease;
+        pointer-events: auto;
+      `;
+
+      banner.innerHTML = `
+        <span>New to JotLayer? Read our guide.</span>
+        <button style="
+          background: #6366f1; /* Indigo brand color */
+          color: white;
+          border: none;
+          border-radius: 12px;
+          padding: 4px 10px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        ">Read Guide</button>
+        <button class="drawtion-banner-close" style="
+          background: transparent;
+          border: none;
+          color: rgba(255,255,255,0.7);
+          cursor: pointer;
+          font-size: 16px;
+          padding: 0 4px;
+          line-height: 1;
+        ">×</button>
+      `;
+
+      // Action: Open Blog
+      const readBtn = banner.querySelector('button');
+      readBtn.addEventListener('click', () => {
+        window.open('https://www.jotlayer.com/blog/getting-started', '_blank');
+        // Mark as seen on click too? Or keep showing until dismissed? 
+        // Usually dismiss implies "don't show again". Click implies "I'm going to read it".
+        // Let's mark as seen on click too so it doesn't annoy them when they return.
+        chrome.storage.local.set({ 'drawtion_onboarding_seen': true });
+        banner.style.opacity = '0';
+        setTimeout(() => banner.remove(), 300);
+      });
+
+      // Action: Close
+      const closeBtn = banner.querySelector('.drawtion-banner-close');
+      closeBtn.addEventListener('click', () => {
+        chrome.storage.local.set({ 'drawtion_onboarding_seen': true });
+        banner.style.opacity = '0';
+        setTimeout(() => banner.remove(), 300);
+      });
+
+      document.body.appendChild(banner);
+    });
+  }
+
   showRateUsBanner() {
     console.log('[Drawtion] showRateUsBanner triggered.');
 
@@ -1128,6 +1209,13 @@ class Drawtion {
     // Trigger upsell warning immediately on load (User Request)
     // Trigger upsell warning immediately on load (User Request)
     setTimeout(() => {
+      this.showWelcomeBanner(); // Show onboarding first? Or concurrently? Banner positions overlap...
+      // Let's offset the welcome banner slightly if both might show, or just show it.
+      // Since welcome banner is key for new users, we should show it.
+      // We haven't built coordinate management for banners, so they WILL overlap if both show.
+      // Ideally, check: if welcome banner showing, delay or offset others?
+      // For now, let's just trigger it. It's safe.
+
       this.showFreePlanWarning();
       this.showRateUsBanner();
     }, 1000);

@@ -10026,41 +10026,41 @@ ${suffix}`;
         this._debug("#__loadSession()", "used outside of an acquired lock!", new Error().stack);
       }
       try {
-        let currentSession2 = null;
+        let currentSession = null;
         const maybeSession = await getItemAsync(this.storage, this.storageKey);
         this._debug("#getSession()", "session from storage", maybeSession);
         if (maybeSession !== null) {
           if (this._isValidSession(maybeSession)) {
-            currentSession2 = maybeSession;
+            currentSession = maybeSession;
           } else {
             this._debug("#getSession()", "session from storage is not valid");
             await this._removeSession();
           }
         }
-        if (!currentSession2) {
+        if (!currentSession) {
           return { data: { session: null }, error: null };
         }
-        const hasExpired = currentSession2.expires_at ? currentSession2.expires_at * 1e3 - Date.now() < EXPIRY_MARGIN_MS : false;
-        this._debug("#__loadSession()", `session has${hasExpired ? "" : " not"} expired`, "expires_at", currentSession2.expires_at);
+        const hasExpired = currentSession.expires_at ? currentSession.expires_at * 1e3 - Date.now() < EXPIRY_MARGIN_MS : false;
+        this._debug("#__loadSession()", `session has${hasExpired ? "" : " not"} expired`, "expires_at", currentSession.expires_at);
         if (!hasExpired) {
           if (this.userStorage) {
             const maybeUser = await getItemAsync(this.userStorage, this.storageKey + "-user");
             if (maybeUser === null || maybeUser === void 0 ? void 0 : maybeUser.user) {
-              currentSession2.user = maybeUser.user;
+              currentSession.user = maybeUser.user;
             } else {
-              currentSession2.user = userNotAvailableProxy();
+              currentSession.user = userNotAvailableProxy();
             }
           }
-          if (this.storage.isServer && currentSession2.user && !currentSession2.user.__isUserNotAvailableProxy) {
+          if (this.storage.isServer && currentSession.user && !currentSession.user.__isUserNotAvailableProxy) {
             const suppressWarningRef = { value: this.suppressGetSessionWarning };
-            currentSession2.user = insecureUserWarningProxy(currentSession2.user, suppressWarningRef);
+            currentSession.user = insecureUserWarningProxy(currentSession.user, suppressWarningRef);
             if (suppressWarningRef.value) {
               this.suppressGetSessionWarning = true;
             }
           }
-          return { data: { session: currentSession2 }, error: null };
+          return { data: { session: currentSession }, error: null };
         }
-        const { data: session, error } = await this._callRefreshToken(currentSession2.refresh_token);
+        const { data: session, error } = await this._callRefreshToken(currentSession.refresh_token);
         if (error) {
           return this._returnResult({ data: { session: null }, error });
         }
@@ -10178,28 +10178,28 @@ ${suffix}`;
      * If the refresh token or access token in the current session is invalid, an error will be thrown.
      * @param currentSession The current session that minimally contains an access token and refresh token.
      */
-    async setSession(currentSession2) {
+    async setSession(currentSession) {
       await this.initializePromise;
       return await this._acquireLock(-1, async () => {
-        return await this._setSession(currentSession2);
+        return await this._setSession(currentSession);
       });
     }
-    async _setSession(currentSession2) {
+    async _setSession(currentSession) {
       try {
-        if (!currentSession2.access_token || !currentSession2.refresh_token) {
+        if (!currentSession.access_token || !currentSession.refresh_token) {
           throw new AuthSessionMissingError();
         }
         const timeNow = Date.now() / 1e3;
         let expiresAt2 = timeNow;
         let hasExpired = true;
         let session = null;
-        const { payload } = decodeJWT(currentSession2.access_token);
+        const { payload } = decodeJWT(currentSession.access_token);
         if (payload.exp) {
           expiresAt2 = payload.exp;
           hasExpired = expiresAt2 <= timeNow;
         }
         if (hasExpired) {
-          const { data: refreshedSession, error } = await this._callRefreshToken(currentSession2.refresh_token);
+          const { data: refreshedSession, error } = await this._callRefreshToken(currentSession.refresh_token);
           if (error) {
             return this._returnResult({ data: { user: null, session: null }, error });
           }
@@ -10208,13 +10208,13 @@ ${suffix}`;
           }
           session = refreshedSession;
         } else {
-          const { data, error } = await this._getUser(currentSession2.access_token);
+          const { data, error } = await this._getUser(currentSession.access_token);
           if (error) {
             throw error;
           }
           session = {
-            access_token: currentSession2.access_token,
-            refresh_token: currentSession2.refresh_token,
+            access_token: currentSession.access_token,
+            refresh_token: currentSession.refresh_token,
             user: data.user,
             token_type: "bearer",
             expires_in: expiresAt2 - timeNow,
@@ -10237,27 +10237,27 @@ ${suffix}`;
      * If the current session's refresh token is invalid, an error will be thrown.
      * @param currentSession The current session. If passed in, it must contain a refresh token.
      */
-    async refreshSession(currentSession2) {
+    async refreshSession(currentSession) {
       await this.initializePromise;
       return await this._acquireLock(-1, async () => {
-        return await this._refreshSession(currentSession2);
+        return await this._refreshSession(currentSession);
       });
     }
-    async _refreshSession(currentSession2) {
+    async _refreshSession(currentSession) {
       try {
         return await this._useSession(async (result) => {
           var _a;
-          if (!currentSession2) {
+          if (!currentSession) {
             const { data, error: error2 } = result;
             if (error2) {
               throw error2;
             }
-            currentSession2 = (_a = data.session) !== null && _a !== void 0 ? _a : void 0;
+            currentSession = (_a = data.session) !== null && _a !== void 0 ? _a : void 0;
           }
-          if (!(currentSession2 === null || currentSession2 === void 0 ? void 0 : currentSession2.refresh_token)) {
+          if (!(currentSession === null || currentSession === void 0 ? void 0 : currentSession.refresh_token)) {
             throw new AuthSessionMissingError();
           }
-          const { data: session, error } = await this._callRefreshToken(currentSession2.refresh_token);
+          const { data: session, error } = await this._callRefreshToken(currentSession.refresh_token);
           if (error) {
             return this._returnResult({ data: { user: null, session: null }, error });
           }
@@ -10669,39 +10669,39 @@ ${suffix}`;
       const debugName = "#_recoverAndRefresh()";
       this._debug(debugName, "begin");
       try {
-        const currentSession2 = await getItemAsync(this.storage, this.storageKey);
-        if (currentSession2 && this.userStorage) {
+        const currentSession = await getItemAsync(this.storage, this.storageKey);
+        if (currentSession && this.userStorage) {
           let maybeUser = await getItemAsync(this.userStorage, this.storageKey + "-user");
           if (!this.storage.isServer && Object.is(this.storage, this.userStorage) && !maybeUser) {
-            maybeUser = { user: currentSession2.user };
+            maybeUser = { user: currentSession.user };
             await setItemAsync(this.userStorage, this.storageKey + "-user", maybeUser);
           }
-          currentSession2.user = (_a = maybeUser === null || maybeUser === void 0 ? void 0 : maybeUser.user) !== null && _a !== void 0 ? _a : userNotAvailableProxy();
-        } else if (currentSession2 && !currentSession2.user) {
-          if (!currentSession2.user) {
+          currentSession.user = (_a = maybeUser === null || maybeUser === void 0 ? void 0 : maybeUser.user) !== null && _a !== void 0 ? _a : userNotAvailableProxy();
+        } else if (currentSession && !currentSession.user) {
+          if (!currentSession.user) {
             const separateUser = await getItemAsync(this.storage, this.storageKey + "-user");
             if (separateUser && (separateUser === null || separateUser === void 0 ? void 0 : separateUser.user)) {
-              currentSession2.user = separateUser.user;
+              currentSession.user = separateUser.user;
               await removeItemAsync(this.storage, this.storageKey + "-user");
-              await setItemAsync(this.storage, this.storageKey, currentSession2);
+              await setItemAsync(this.storage, this.storageKey, currentSession);
             } else {
-              currentSession2.user = userNotAvailableProxy();
+              currentSession.user = userNotAvailableProxy();
             }
           }
         }
-        this._debug(debugName, "session from storage", currentSession2);
-        if (!this._isValidSession(currentSession2)) {
+        this._debug(debugName, "session from storage", currentSession);
+        if (!this._isValidSession(currentSession)) {
           this._debug(debugName, "session is not valid");
-          if (currentSession2 !== null) {
+          if (currentSession !== null) {
             await this._removeSession();
           }
           return;
         }
-        const expiresWithMargin = ((_b = currentSession2.expires_at) !== null && _b !== void 0 ? _b : Infinity) * 1e3 - Date.now() < EXPIRY_MARGIN_MS;
+        const expiresWithMargin = ((_b = currentSession.expires_at) !== null && _b !== void 0 ? _b : Infinity) * 1e3 - Date.now() < EXPIRY_MARGIN_MS;
         this._debug(debugName, `session has${expiresWithMargin ? "" : " not"} expired with margin of ${EXPIRY_MARGIN_MS}s`);
         if (expiresWithMargin) {
-          if (this.autoRefreshToken && currentSession2.refresh_token) {
-            const { error } = await this._callRefreshToken(currentSession2.refresh_token);
+          if (this.autoRefreshToken && currentSession.refresh_token) {
+            const { error } = await this._callRefreshToken(currentSession.refresh_token);
             if (error) {
               console.error(error);
               if (!isAuthRetryableFetchError(error)) {
@@ -10710,13 +10710,13 @@ ${suffix}`;
               }
             }
           }
-        } else if (currentSession2.user && currentSession2.user.__isUserNotAvailableProxy === true) {
+        } else if (currentSession.user && currentSession.user.__isUserNotAvailableProxy === true) {
           try {
-            const { data, error: userError } = await this._getUser(currentSession2.access_token);
+            const { data, error: userError } = await this._getUser(currentSession.access_token);
             if (!userError && (data === null || data === void 0 ? void 0 : data.user)) {
-              currentSession2.user = data.user;
-              await this._saveSession(currentSession2);
-              await this._notifyAllSubscribers("SIGNED_IN", currentSession2);
+              currentSession.user = data.user;
+              await this._saveSession(currentSession);
+              await this._notifyAllSubscribers("SIGNED_IN", currentSession);
             } else {
               this._debug(debugName, "could not get user data, skipping SIGNED_IN notification");
             }
@@ -10725,7 +10725,7 @@ ${suffix}`;
             this._debug(debugName, "error getting user data, skipping SIGNED_IN notification", getUserError);
           }
         } else {
-          await this._notifyAllSubscribers("SIGNED_IN", currentSession2);
+          await this._notifyAllSubscribers("SIGNED_IN", currentSession);
         }
       } catch (err) {
         this._debug(debugName, "error", err);
@@ -11853,39 +11853,55 @@ ${suffix}`;
   // background.js
   var SUPABASE_URL = "https://ijfzpdawpunxgrgchogu.supabase.co";
   var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls";
-  var supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  var currentSession = null;
-  chrome.runtime.onInstalled.addListener(async () => {
-    console.log("Extension installed/updated");
-    await loadSession();
+  var storageAdapter = {
+    getItem: (key) => {
+      return new Promise((resolve) => {
+        chrome.storage.local.get([key], (result) => {
+          resolve(result[key]);
+        });
+      });
+    },
+    setItem: (key, value) => {
+      return new Promise((resolve) => {
+        chrome.storage.local.set({ [key]: value }, () => {
+          resolve();
+        });
+      });
+    },
+    removeItem: (key) => {
+      return new Promise((resolve) => {
+        chrome.storage.local.remove([key], () => {
+          resolve();
+        });
+      });
+    }
+  };
+  var supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      storage: storageAdapter,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false
+    }
   });
-  async function loadSession() {
+  async function migrateLegacySession() {
     try {
       const result = await chrome.storage.local.get(["supabase_session"]);
       if (result.supabase_session) {
-        currentSession = result.supabase_session;
-        await supabaseClient.auth.setSession(currentSession);
+        console.log("Migrating legacy session to new storage adapter...");
+        const { error } = await supabaseClient.auth.setSession(result.supabase_session);
+        if (!error) {
+          await chrome.storage.local.remove(["supabase_session"]);
+          console.log("Migration successful");
+        } else {
+          console.warn("Failed to migrate session:", error);
+        }
       }
-    } catch (error) {
-      console.error("Error loading session:", error);
+    } catch (e) {
+      console.error("Error during migration:", e);
     }
   }
-  async function saveSession(session) {
-    try {
-      currentSession = session;
-      await chrome.storage.local.set({ supabase_session: session });
-    } catch (error) {
-      console.error("Error saving session:", error);
-    }
-  }
-  async function clearSession() {
-    try {
-      currentSession = null;
-      await chrome.storage.local.remove(["supabase_session", "subscription_cache"]);
-    } catch (error) {
-      console.error("Error clearing session:", error);
-    }
-  }
+  migrateLegacySession();
   var FREE_TIER_PAGE_LIMIT = 5;
   var SUBSCRIPTION_CACHE_TTL = 5 * 60 * 1e3;
   async function fetchUserProfile(userId) {
@@ -12041,7 +12057,6 @@ ${suffix}`;
       });
       if (sessionError)
         throw sessionError;
-      await saveSession(sessionData.session);
       await refreshSubscriptionCache();
       return { success: true, session: sessionData.session };
     } catch (error) {
@@ -12052,7 +12067,7 @@ ${suffix}`;
   async function signOut() {
     try {
       await supabaseClient.auth.signOut();
-      await clearSession();
+      await chrome.storage.local.remove(["subscription_cache"]);
       return { success: true };
     } catch (error) {
       console.error("Sign-out error:", error);
@@ -12064,11 +12079,7 @@ ${suffix}`;
       const { data, error } = await supabaseClient.auth.getSession();
       if (error)
         throw error;
-      if (data.session) {
-        await saveSession(data.session);
-        return { session: data.session };
-      }
-      return { session: null };
+      return { session: data.session };
     } catch (error) {
       console.error("Get session error:", error);
       return { session: null, error: error.message };
@@ -12221,24 +12232,22 @@ ${suffix}`;
       return true;
     }
     if (message.action === "toggleToolbar") {
-      chrome.tabs.sendMessage(sender.tab.id, { action: "toggleToolbar" });
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (tabs[0]?.id) {
+          chrome.tabs.sendMessage(tabs[0].id, { action: "toggleToolbar" });
+        }
+      });
     }
   });
   supabaseClient.auth.onAuthStateChange(async (event, session) => {
     console.log("Auth state changed:", event);
-    if (event === "SIGNED_IN" && session) {
-      await saveSession(session);
-    } else if (event === "SIGNED_OUT") {
-      await clearSession();
+    if (event === "SIGNED_OUT") {
       chrome.tabs.query({}, (tabs) => {
         tabs.forEach((tab) => {
           chrome.tabs.sendMessage(tab.id, { action: "SIGNED_OUT" }).catch(() => {
           });
         });
       });
-    } else if (event === "TOKEN_REFRESHED" && session) {
-      await saveSession(session);
     }
   });
-  loadSession();
 })();
