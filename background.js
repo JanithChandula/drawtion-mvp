@@ -5,51 +5,64 @@ import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL = 'https://ijfzpdawpunxgrgchogu.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls';
 
-// Initialize Supabase client
-const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Custom Storage Adapter for Chrome Extension (MV3 Service Worker compatible)
+const storageAdapter = {
+    getItem: (key) => {
+        return new Promise((resolve) => {
+            chrome.storage.local.get([key], (result) => {
+                resolve(result[key]);
+            });
+        });
+    },
+    setItem: (key, value) => {
+        return new Promise((resolve) => {
+            chrome.storage.local.set({ [key]: value }, () => {
+                resolve();
+            });
+        });
+    },
+    removeItem: (key) => {
+        return new Promise((resolve) => {
+            chrome.storage.local.remove([key], () => {
+                resolve();
+            });
+        });
+    },
+};
 
-// Session state
-let currentSession = null;
-
-// Initialize - check for existing session
-chrome.runtime.onInstalled.addListener(async () => {
-    console.log('Extension installed/updated');
-    await loadSession();
+// Initialize Supabase client with custom storage
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+        storage: storageAdapter,
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: false,
+    },
 });
 
-// Load session from storage
-async function loadSession() {
+// Migration: Check for legacy session storage and migrate if exists
+async function migrateLegacySession() {
     try {
         const result = await chrome.storage.local.get(['supabase_session']);
         if (result.supabase_session) {
-            currentSession = result.supabase_session;
-            // Set the session in Supabase client
-            await supabaseClient.auth.setSession(currentSession);
+            console.log('Migrating legacy session to new storage adapter...');
+            const { error } = await supabaseClient.auth.setSession(result.supabase_session);
+            if (!error) {
+                // Remove legacy key after successful migration
+                await chrome.storage.local.remove(['supabase_session']);
+                console.log('Migration successful');
+            } else {
+                console.warn('Failed to migrate session:', error);
+            }
         }
-    } catch (error) {
-        console.error('Error loading session:', error);
+    } catch (e) {
+        console.error('Error during migration:', e);
     }
 }
 
-// Save session to storage
-async function saveSession(session) {
-    try {
-        currentSession = session;
-        await chrome.storage.local.set({ supabase_session: session });
-    } catch (error) {
-        console.error('Error saving session:', error);
-    }
-}
+// Run migration on startup
+migrateLegacySession();
 
-// Clear session from storage
-async function clearSession() {
-    try {
-        currentSession = null;
-        await chrome.storage.local.remove(['supabase_session', 'subscription_cache']);
-    } catch (error) {
-        console.error('Error clearing session:', error);
-    }
-}
 
 // Subscription constants
 const FREE_TIER_PAGE_LIMIT = 5;
@@ -267,7 +280,7 @@ async function signInWithGoogle() {
             throw new Error('No access token received');
         }
 
-        // Set the session
+        // Set the session - Supabase adapter will automatically save it
         const { data: sessionData, error: sessionError } = await supabaseClient.auth.setSession({
             access_token,
             refresh_token
@@ -275,10 +288,7 @@ async function signInWithGoogle() {
 
         if (sessionError) throw sessionError;
 
-        // Save session
-        await saveSession(sessionData.session);
-
-        // Cache subscription status
+        // Cache subscription status immediately
         await refreshSubscriptionCache();
 
         return { success: true, session: sessionData.session };
@@ -292,7 +302,8 @@ async function signInWithGoogle() {
 async function signOut() {
     try {
         await supabaseClient.auth.signOut();
-        await clearSession();
+        // Clear local subscription cache also
+        await chrome.storage.local.remove(['subscription_cache']);
         return { success: true };
     } catch (error) {
         console.error('Sign-out error:', error);
@@ -303,18 +314,11 @@ async function signOut() {
 // Get current session
 async function getSession() {
     try {
-        // Try to get session from Supabase
+        // Try to get session from Supabase (uses storageAdapter)
         const { data, error } = await supabaseClient.auth.getSession();
 
         if (error) throw error;
-
-        if (data.session) {
-            await saveSession(data.session);
-            return { session: data.session };
-        }
-
-        // No session found
-        return { session: null };
+        return { session: data.session };
     } catch (error) {
         console.error('Get session error:', error);
         return { session: null, error: error.message };
@@ -538,7 +542,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (message.action === 'toggleToolbar') {
         // Forward to content script
-        chrome.tabs.sendMessage(sender.tab.id, { action: 'toggleToolbar' });
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (tabs[0]?.id) {
+                chrome.tabs.sendMessage(tabs[0].id, { action: 'toggleToolbar' });
+            }
+        });
     }
 });
 
@@ -546,11 +554,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 supabaseClient.auth.onAuthStateChange(async (event, session) => {
     console.log('Auth state changed:', event);
 
-    if (event === 'SIGNED_IN' && session) {
-        await saveSession(session);
-    } else if (event === 'SIGNED_OUT') {
-        await clearSession();
-
+    if (event === 'SIGNED_OUT') {
         // Notify all tabs that user signed out
         chrome.tabs.query({}, (tabs) => {
             tabs.forEach(tab => {
@@ -559,10 +563,5 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 });
             });
         });
-    } else if (event === 'TOKEN_REFRESHED' && session) {
-        await saveSession(session);
     }
 });
-
-// Load session on startup
-loadSession();
