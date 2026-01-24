@@ -1,4 +1,42 @@
 var DrawtionBackground = (() => {
+  var __create = Object.create;
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __commonJS = (cb, mod) => function __require() {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
+
+  // config.js
+  var require_config = __commonJS({
+    "config.js"(exports, module) {
+      var SUPABASE_URL2 = "https://ijfzpdawpunxgrgchogu.supabase.co";
+      var SUPABASE_ANON_KEY2 = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls";
+      var DEBUG_MODE2 = true;
+      if (typeof module !== "undefined" && module.exports) {
+        module.exports = { SUPABASE_URL: SUPABASE_URL2, SUPABASE_ANON_KEY: SUPABASE_ANON_KEY2, DEBUG_MODE: DEBUG_MODE2 };
+      }
+    }
+  });
+
   // node_modules/tslib/tslib.es6.mjs
   function __rest(s, e) {
     var t = {};
@@ -11851,6 +11889,7 @@ ${suffix}`;
     console.warn("\u26A0\uFE0F  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
 
   // background.js
+  var import_config = __toESM(require_config());
   var SUPABASE_URL = "https://ijfzpdawpunxgrgchogu.supabase.co";
   var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls";
   var storageAdapter = {
@@ -11888,13 +11927,16 @@ ${suffix}`;
     try {
       const result = await chrome.storage.local.get(["supabase_session"]);
       if (result.supabase_session) {
-        console.log("Migrating legacy session to new storage adapter...");
+        if (import_config.DEBUG_MODE)
+          console.log("Migrating legacy session to new storage adapter...");
         const { error } = await supabaseClient.auth.setSession(result.supabase_session);
         if (!error) {
           await chrome.storage.local.remove(["supabase_session"]);
-          console.log("Migration successful");
+          if (import_config.DEBUG_MODE)
+            console.log("Migration successful");
         } else {
-          console.warn("Failed to migrate session:", error);
+          if (import_config.DEBUG_MODE)
+            console.warn("Failed to migrate session:", error);
         }
       }
     } catch (e) {
@@ -12240,7 +12282,8 @@ ${suffix}`;
     }
   });
   supabaseClient.auth.onAuthStateChange(async (event, session) => {
-    console.log("Auth state changed:", event);
+    if (import_config.DEBUG_MODE)
+      console.log("Auth state changed:", event);
     if (event === "SIGNED_OUT") {
       chrome.tabs.query({}, (tabs) => {
         tabs.forEach((tab) => {

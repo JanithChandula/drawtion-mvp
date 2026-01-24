@@ -34,6 +34,18 @@ class Drawtion {
     this.init();
   }
 
+  log(...args) {
+    if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
+      console.log(...args);
+    }
+  }
+
+  warn(...args) {
+    if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
+      console.warn(...args);
+    }
+  }
+
   async init() {
     // Check authentication status with retry (wait for session to load from storage)
     let isAuthenticated = false;
@@ -86,12 +98,12 @@ class Drawtion {
       // Only resize if dimensions changed significantly
       if (Math.abs(newW - this.canvas.width) < 5 && Math.abs(newH - this.canvas.height) < 5) return;
 
-      console.log('Resizing canvas to match content:', newW, newH);
+      this.log('Resizing canvas to match content:', newW, newH);
 
       // CRITICAL RACE FIX: If we haven't rendered anything yet (still loading or empty),
       // we must NOT snapshot/redraw because we might overwrite the pending load with a blank canvas.
       if (!this.hasRendered) {
-        console.log('Resize before first render - resizing canvas without snapshot path');
+        this.log('Resize before first render - resizing canvas without snapshot path');
         this.canvas.width = newW;
         this.canvas.height = newH;
         // Restore context settings as resizing clears them
@@ -103,7 +115,7 @@ class Drawtion {
       // This solves the issue where a small initial canvas clips the drawing, and then
       // a snapshot-based resize permanently loses the clipped data.
       if (this.cachedDrawingData) {
-        console.log('Resizing using cached data re-render');
+        this.log('Resizing using cached data re-render');
         this.canvas.width = newW;
         this.canvas.height = newH;
         this.restoreContextSettings();
@@ -166,14 +178,14 @@ class Drawtion {
       const currentScroller = mainScroller;
 
       if (currentScroller && this.canvas && !currentScroller.contains(this.canvas)) {
-        console.log('Canvas detached detected by poller - reinitializing...');
+        this.log('Canvas detached detected by poller - reinitializing...');
         this.reinitializeCanvas();
       } else if (currentScroller && !this.canvas) {
-        console.log('Canvas missing detected by poller - reinitializing...');
+        this.log('Canvas missing detected by poller - reinitializing...');
         this.reinitializeCanvas();
       } else if (currentScroller && this.scrollContainer !== currentScroller) {
         // We are attached to a scroller, but it's not the main one anymore?
-        console.log('Attached to wrong scroller - reinitializing...');
+        this.log('Attached to wrong scroller - reinitializing...');
         this.reinitializeCanvas();
       }
     }, 1000);
@@ -312,30 +324,30 @@ class Drawtion {
   }
 
   showFreePlanWarning() {
-    console.log('[JotLayer] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
+    this.log('[JotLayer] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
 
     if (this.hasShownIdlePrompt) {
-      console.log('[JotLayer] Skipping free plan warning: Already shown for this page load/session');
+      this.log('[JotLayer] Skipping free plan warning: Already shown for this page load/session');
       return;
     }
 
-    console.log('[JotLayer] Checking subscription for free plan warning...');
+    this.log('[JotLayer] Checking subscription for free plan warning...');
     // Check subscription before showing
     this.supabaseHelper.getSubscriptionStatus().then(status => {
-      console.log('[JotLayer] Subscription status received for banner:', status);
+      this.log('[JotLayer] Subscription status received for banner:', status);
 
       const isSuccess = status.success;
       const isPro = status.data?.is_pro;
       const pageCount = status.data?.page_count;
       const isUnderLimit = pageCount < 5;
 
-      console.log(`[JotLayer] Banner conditions check: Success=${isSuccess}, IsPro=${isPro}, PageCount=${pageCount}, IsUnderLimit=${isUnderLimit}`);
+      this.log(`[JotLayer] Banner conditions check: Success=${isSuccess}, IsPro=${isPro}, PageCount=${pageCount}, IsUnderLimit=${isUnderLimit}`);
 
       if (isSuccess && !isPro && isUnderLimit) { // Only for free users under limit
         // If already over limit, they can't draw, so this won't trigger. 
         // But if they are barely under limit, we show this upsell.
 
-        console.log('[JotLayer] Conditions met. Showing free plan warning banner...');
+        this.log('[JotLayer] Conditions met. Showing free plan warning banner...');
         this.hasShownIdlePrompt = true;
 
         const banner = document.createElement('div');
@@ -386,14 +398,14 @@ class Drawtion {
         // Upgrade action
         const upgradeBtn = banner.querySelector('button');
         upgradeBtn.addEventListener('click', () => {
-          console.log('[JotLayer] Banner upgrade button clicked');
+          this.log('[JotLayer] Banner upgrade button clicked');
           window.open(this.supabaseHelper.getPricingUrl(), '_blank');
         });
 
         // Close action
         const closeBtn = banner.querySelector('.drawtion-banner-close');
         closeBtn.addEventListener('click', () => {
-          console.log('[JotLayer] Banner closed by user');
+          this.log('[JotLayer] Banner closed by user');
           banner.style.opacity = '0';
           setTimeout(() => banner.remove(), 300);
         });
@@ -401,7 +413,7 @@ class Drawtion {
         document.body.appendChild(banner);
         this.currentBanner = banner; // Store reference if we need to remove on page change
       } else {
-        console.log('[JotLayer] Banner not shown. Reason:',
+        this.log('[JotLayer] Banner not shown. Reason:',
           !isSuccess ? 'Status request failed' :
             isPro ? 'User is Pro' :
               !isUnderLimit ? 'Page limit reached/exceeded' : 'Unknown');
@@ -413,11 +425,11 @@ class Drawtion {
     // Check if user has seen onboarding
     chrome.storage.local.get(['drawtion_onboarding_seen'], (result) => {
       if (result.drawtion_onboarding_seen) {
-        console.log('[JotLayer] Welcome banner already seen.');
+        this.log('[JotLayer] Welcome banner already seen.');
         return;
       }
 
-      console.log('[JotLayer] Showing Welcome Banner...');
+      this.log('[JotLayer] Showing Welcome Banner...');
 
       const banner = document.createElement('div');
       banner.className = 'drawtion-welcome-banner';
@@ -491,20 +503,20 @@ class Drawtion {
   }
 
   showRateUsBanner() {
-    console.log('[Drawtion] showRateUsBanner triggered.');
+    this.log('[Drawtion] showRateUsBanner triggered.');
 
     if (this.hasShownRatePrompt) {
-      console.log('[Drawtion] Skipping Rate Us banner: Already shown');
+      this.log('[Drawtion] Skipping Rate Us banner: Already shown');
       return;
     }
 
     this.supabaseHelper.getSubscriptionStatus().then(status => {
-      console.log('[Drawtion] Subscription status for Rate Us:', status);
+      this.log('[Drawtion] Subscription status for Rate Us:', status);
 
       const pageCount = status.data?.page_count;
 
       if (status.success && pageCount > 0 && pageCount % 4 === 0) {
-        console.log(`[Drawtion] Page count ${pageCount} is multiple of 4. Showing Rate Us banner...`);
+        this.log(`[Drawtion] Page count ${pageCount} is multiple of 4. Showing Rate Us banner...`);
         this.hasShownRatePrompt = true;
 
         const banner = document.createElement('div');
@@ -574,7 +586,7 @@ class Drawtion {
         document.body.appendChild(banner);
         this.currentRateBanner = banner;
       } else {
-        console.log(`[Drawtion] Rate Us condition not met. PageCount: ${pageCount}`);
+        this.log(`[Drawtion] Rate Us condition not met. PageCount: ${pageCount}`);
       }
     });
   }
@@ -941,9 +953,9 @@ class Drawtion {
         try {
           const storageKey = this.getStorageKey();
           localStorage.removeItem(`drawtion_${storageKey}`);
-          console.log('Deleted local storage backup');
+          this.log('Deleted local storage backup');
         } catch (e) {
-          console.warn('Could not clear local storage');
+          this.warn('Could not clear local storage');
         }
 
         this.saveDrawing();
@@ -951,13 +963,13 @@ class Drawtion {
         this.supabaseHelper.deleteDrawing(this.currentPageUrl)
           .then(response => {
             if (response.success) {
-              console.log('Drawing deleted from Supabase');
+              this.log('Drawing deleted from Supabase');
             } else {
-              console.log('Supabase delete skipped:', response.error);
+              this.log('Supabase delete skipped:', response.error);
             }
           })
           .catch(error => {
-            console.warn('Supabase delete error:', error);
+            this.warn('Supabase delete error:', error);
           });
       }
     });
@@ -1161,7 +1173,7 @@ class Drawtion {
   onUrlChanged(newUrl) {
     if (newUrl === this.currentPageUrl) return;
 
-    console.log('URL Changed:', newUrl);
+    this.log('URL Changed:', newUrl);
 
     // CRITICAL: Disable saving immediately to prevent data corruption during transition
     this.isLoaded = false;
@@ -1187,7 +1199,7 @@ class Drawtion {
 
   // Robust re-initialization that handles Notion's DOM destruction
   reinitializeCanvas() {
-    console.log('Reinitializing canvas...');
+    this.log('Reinitializing canvas...');
 
     // 1. Reset state
     if (this.canvas) { // Ensure canvas exists before trying to remove it
@@ -1238,12 +1250,12 @@ class Drawtion {
 
     if (!this.scrollContainer) {
       // If scroller isn't ready, wait and retry
-      console.log('Scroller not found, retrying initialization...');
+      this.log('Scroller not found, retrying initialization...');
       setTimeout(() => this.reinitializeCanvas(), 500);
       return;
     }
 
-    console.log(`Attached to scroller with width: ${this.scrollContainer.clientWidth}px`);
+    this.log(`Attached to scroller with width: ${this.scrollContainer.clientWidth}px`);
 
     // 3. Create fresh canvas
     this.canvas = document.createElement('canvas');
@@ -1423,7 +1435,7 @@ class Drawtion {
     const x = clientX - canvasRect.left;
     const y = clientY - canvasRect.top;
 
-    console.log('Creating text box at relative layout:', x, y);
+    this.log('Creating text box at relative layout:', x, y);
 
     // Create wrapper container for text box and delete button
     const wrapper = document.createElement('div');
@@ -1541,7 +1553,7 @@ class Drawtion {
   saveDrawing() {
     // Prevent saving if we haven't finished loading yet (avoids overwriting with blank canvas)
     if (!this.isLoaded) {
-      console.log('Skipping save: Initial load not complete');
+      this.log('Skipping save: Initial load not complete');
       return;
     }
 
@@ -1573,18 +1585,18 @@ class Drawtion {
       try {
         chrome.storage.local.set({ [storageKey]: drawingData }, () => {
           if (chrome.runtime.lastError) {
-            console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+            this.warn('Chrome storage error:', chrome.runtime.lastError.message);
             this.saveToLocalStorage(drawingData);
           } else {
-            console.log('Drawing saved to chrome storage');
+            this.log('Drawing saved to chrome storage');
           }
         });
       } catch (error) {
-        console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+        this.warn('Extension context invalidated, using localStorage fallback:', error.message);
         this.saveToLocalStorage(drawingData);
       }
     } else {
-      console.warn('Chrome storage not available, using localStorage fallback');
+      this.warn('Chrome storage not available, using localStorage fallback');
       this.saveToLocalStorage(drawingData);
     }
 
@@ -1593,13 +1605,13 @@ class Drawtion {
     this.supabaseHelper.saveDrawing(this.currentPageUrl, drawingData)
       .then(response => {
         if (response.success) {
-          console.log('Drawing synced to Supabase');
+          this.log('Drawing synced to Supabase');
         } else {
-          console.log('Supabase sync skipped:', response.error);
+          this.log('Supabase sync skipped:', response.error);
         }
       })
       .catch(error => {
-        console.warn('Supabase sync error:', error);
+        this.warn('Supabase sync error:', error);
       });
   }
 
@@ -1607,7 +1619,7 @@ class Drawtion {
     try {
       const storageKey = this.getStorageKey();
       localStorage.setItem(`drawtion_${storageKey}`, JSON.stringify(drawingData));
-      console.log('Drawing saved to localStorage');
+      this.log('Drawing saved to localStorage');
     } catch (error) {
       console.error('Failed to save drawing:', error.message);
     }
@@ -1629,7 +1641,7 @@ class Drawtion {
             try {
               chrome.storage.local.get([storageKey], (result) => {
                 if (chrome.runtime.lastError) {
-                  console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+                  this.warn('Chrome storage error:', chrome.runtime.lastError.message);
                   // Fallback to localStorage
                   const localStorageData = this.getFromLocalStorage();
                   resolve(localStorageData);
@@ -1642,12 +1654,12 @@ class Drawtion {
                 }
               });
             } catch (error) {
-              console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+              this.warn('Extension context invalidated, using localStorage fallback:', error.message);
               const localStorageData = this.getFromLocalStorage();
               resolve(localStorageData);
             }
           } else {
-            console.warn('Chrome storage not available, using localStorage fallback');
+            this.warn('Chrome storage not available, using localStorage fallback');
             const localStorageData = this.getFromLocalStorage();
             resolve(localStorageData);
           }
@@ -1662,7 +1674,7 @@ class Drawtion {
         await this.renderDrawingData(localDrawingData);
         this.cachedDrawingData = localDrawingData; // Cache local data
         localTimestamp = localDrawingData.timestamp || null;
-        console.log('Drawing loaded from local storage');
+        this.log('Drawing loaded from local storage');
       }
 
       // Step 2: Fetch from Supabase in the background
@@ -1673,7 +1685,7 @@ class Drawtion {
           const supabaseData = supabaseResponse.data;
           const supabaseTimestamp = supabaseResponse.updated_at;
 
-          console.log('Drawing fetched from Supabase');
+          this.log('Drawing fetched from Supabase');
 
           // Step 3: Compare timestamps and use the newer version
           let shouldUseSupabaseData = false;
@@ -1681,7 +1693,7 @@ class Drawtion {
           if (!localDrawingData) {
             // No local data, use Supabase data
             shouldUseSupabaseData = true;
-            console.log('No local data found, using Supabase data');
+            this.log('No local data found, using Supabase data');
           } else if (supabaseTimestamp && localTimestamp) {
             // Both have timestamps, compare them
             const supabaseDate = new Date(supabaseTimestamp);
@@ -1689,14 +1701,14 @@ class Drawtion {
 
             if (supabaseDate > localDate) {
               shouldUseSupabaseData = true;
-              console.log('Supabase data is newer, updating local storage');
+              this.log('Supabase data is newer, updating local storage');
             } else {
-              console.log('Local data is up to date');
+              this.log('Local data is up to date');
             }
           } else if (supabaseTimestamp && !localTimestamp) {
             // Supabase has timestamp but local doesn't, prefer Supabase
             shouldUseSupabaseData = true;
-            console.log('Supabase data has timestamp, local data does not, using Supabase data');
+            this.log('Supabase data has timestamp, local data does not, using Supabase data');
           }
 
           // Update if Supabase data is newer
@@ -1721,7 +1733,7 @@ class Drawtion {
                   if (chrome.runtime.lastError) {
                     this.saveToLocalStorage(dataToStore);
                   } else {
-                    console.log('Local storage updated with Supabase data');
+                    this.log('Local storage updated with Supabase data');
                   }
                 });
               } catch (error) {
@@ -1732,16 +1744,16 @@ class Drawtion {
             }
           }
         } else if (!localDrawingData) {
-          console.log('No drawing found in local storage or Supabase');
+          this.log('No drawing found in local storage or Supabase');
         }
       } catch (error) {
-        console.warn('Error fetching from Supabase:', error);
+        this.warn('Error fetching from Supabase:', error);
         // If Supabase fails, we already have local data displayed (if it existed)
       }
     } finally {
       // CRITICAL: Always enable saving after load attempts, even if errors occurred
       this.isLoaded = true;
-      console.log('Initial load sequence finished, saving enabled');
+      this.log('Initial load sequence finished, saving enabled');
     }
   }
 

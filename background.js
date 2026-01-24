@@ -1,5 +1,6 @@
 // Background script for Supabase authentication and extension management
 import { createClient } from '@supabase/supabase-js';
+import { DEBUG_MODE } from './config.js';
 
 // Supabase configuration
 const SUPABASE_URL = 'https://ijfzpdawpunxgrgchogu.supabase.co';
@@ -45,14 +46,14 @@ async function migrateLegacySession() {
     try {
         const result = await chrome.storage.local.get(['supabase_session']);
         if (result.supabase_session) {
-            console.log('Migrating legacy session to new storage adapter...');
+            if (DEBUG_MODE) console.log('Migrating legacy session to new storage adapter...');
             const { error } = await supabaseClient.auth.setSession(result.supabase_session);
             if (!error) {
                 // Remove legacy key after successful migration
                 await chrome.storage.local.remove(['supabase_session']);
-                console.log('Migration successful');
+                if (DEBUG_MODE) console.log('Migration successful');
             } else {
-                console.warn('Failed to migrate session:', error);
+                if (DEBUG_MODE) console.warn('Failed to migrate session:', error);
             }
         }
     } catch (e) {
@@ -552,7 +553,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // Listen for auth state changes
 supabaseClient.auth.onAuthStateChange(async (event, session) => {
-    console.log('Auth state changed:', event);
+    if (DEBUG_MODE) console.log('Auth state changed:', event);
 
     if (event === 'SIGNED_OUT') {
         // Notify all tabs that user signed out

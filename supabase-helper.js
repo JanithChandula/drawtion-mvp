@@ -28,7 +28,7 @@ class SupabaseHelper {
             // Check authentication first
             const isAuth = await this.checkAuthStatus();
             if (!isAuth) {
-                console.log('User not authenticated, skipping Supabase save');
+                if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) console.log('User not authenticated, skipping Supabase save');
                 return { success: false, error: 'Not authenticated' };
             }
 
@@ -52,7 +52,7 @@ class SupabaseHelper {
             // Check authentication first
             const isAuth = await this.checkAuthStatus();
             if (!isAuth) {
-                console.log('User not authenticated, skipping Supabase load');
+                if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) console.log('User not authenticated, skipping Supabase load');
                 return { success: false, error: 'Not authenticated' };
             }
 

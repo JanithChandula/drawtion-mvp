@@ -30,6 +30,7 @@
         "https://www.notion.so/*"
       ],
       "js": [
+        "config.js",
         "supabase-helper.js",
         "content.js"
       ],
