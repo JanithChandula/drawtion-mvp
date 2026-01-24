@@ -1,4 +1,10 @@
 // Popup script for authentication UI
+// Debug mode is available globally from config.js
+const log = (...args) => {
+    if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
+        console.log(...args);
+    }
+};
 document.addEventListener('DOMContentLoaded', async () => {
     const loadingState = document.getElementById('loading-state');
     const signedOutState = document.getElementById('signed-out-state');
