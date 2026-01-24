@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JotLayer - Draw on Notion",
-  "version": "1.0",
+  "version": "1.0.1",
   "description": "Jot down ideas, sketch, and annotate directly on Notion pages with a floating layer.",
   "permissions": [
     "storage",
