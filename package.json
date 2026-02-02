@@ -3,7 +3,7 @@
     "version": "1.0.2",
     "description": "Draw, sketch, and annotate directly on your Notion pages. Transform your workspace into a digital whiteboard instantly.",
     "scripts": {
-        "build": "esbuild background.js --bundle --outfile=background-bundle.js --format=iife --global-name=DrawtionBackground"
+        "build": "esbuild background.js --bundle --outfile=background-bundle.js --format=iife --global-name=JotLayerBackground --minify"
     },
     "dependencies": {
         "@supabase/supabase-js": "^2.39.0"
