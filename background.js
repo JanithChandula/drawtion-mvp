@@ -1,53 +1,242 @@
 // Background script for Supabase authentication and extension management
 import { createClient } from '@supabase/supabase-js';
+import { DEBUG_MODE } from './config.js';
 
 // Supabase configuration
-const SUPABASE_URL = 'https://ijfzpdawpunxgrgchogu.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls';
+const SUPABASE_URL = 'https://yolcsrlipcjqhxvjbakn.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvbGNzcmxpcGNqcWh4dmpiYWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg0NzQ1ODQsImV4cCI6MjA4NDA1MDU4NH0.2CfNGR-uT73wsxqOr_emDL72GCCtSzw3s3l_fbOOKUc';
 
-// Initialize Supabase client
-const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Custom Storage Adapter for Chrome Extension (MV3 Service Worker compatible)
+const storageAdapter = {
+    getItem: (key) => {
+        return new Promise((resolve) => {
+            chrome.storage.local.get([key], (result) => {
+                resolve(result[key]);
+            });
+        });
+    },
+    setItem: (key, value) => {
+        return new Promise((resolve) => {
+            chrome.storage.local.set({ [key]: value }, () => {
+                resolve();
+            });
+        });
+    },
+    removeItem: (key) => {
+        return new Promise((resolve) => {
+            chrome.storage.local.remove([key], () => {
+                resolve();
+            });
+        });
+    },
+};
 
-// Session state
-let currentSession = null;
-
-// Initialize - check for existing session
-chrome.runtime.onInstalled.addListener(async () => {
-    console.log('Extension installed/updated');
-    await loadSession();
+// Initialize Supabase client with custom storage
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+        storage: storageAdapter,
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: false,
+    },
 });
 
-// Load session from storage
-async function loadSession() {
+// Migration: Check for legacy session storage and migrate if exists
+async function migrateLegacySession() {
     try {
         const result = await chrome.storage.local.get(['supabase_session']);
         if (result.supabase_session) {
-            currentSession = result.supabase_session;
-            // Set the session in Supabase client
-            await supabaseClient.auth.setSession(currentSession);
+            if (DEBUG_MODE) console.log('Migrating legacy session to new storage adapter...');
+            const { error } = await supabaseClient.auth.setSession(result.supabase_session);
+            if (!error) {
+                // Remove legacy key after successful migration
+                await chrome.storage.local.remove(['supabase_session']);
+                if (DEBUG_MODE) console.log('Migration successful');
+            } else {
+                if (DEBUG_MODE) console.warn('Failed to migrate session:', error);
+            }
         }
-    } catch (error) {
-        console.error('Error loading session:', error);
+    } catch (e) {
+        console.error('Error during migration:', e);
     }
 }
 
-// Save session to storage
-async function saveSession(session) {
+// Run migration on startup
+migrateLegacySession();
+
+
+// Subscription constants
+const FREE_TIER_PAGE_LIMIT = 5;
+const SUBSCRIPTION_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+// Fetch user profile from Supabase profiles table
+async function fetchUserProfile(userId) {
     try {
-        currentSession = session;
-        await chrome.storage.local.set({ supabase_session: session });
+        const { data, error } = await supabaseClient
+            .from('profiles')
+            .select('subscription_status')
+            .eq('id', userId)
+            .single();
+
+        if (error) {
+            // If profile doesn't exist, treat as free user
+            if (error.code === 'PGRST116') {
+                return { is_pro: false, subscription_status: 'free' };
+            }
+            throw error;
+        }
+
+        // Check if subscription_status is 'pro' or 'lifetime' (both get unlimited pages)
+        const status = data?.subscription_status || 'free';
+        const isPro = status === 'pro' || status === 'lifetime';
+        return {
+            is_pro: isPro,
+            subscription_status: status
+        };
     } catch (error) {
-        console.error('Error saving session:', error);
+        console.error('Error fetching user profile:', error);
+        return { is_pro: false, subscription_status: 'free' };
     }
 }
 
-// Clear session from storage
-async function clearSession() {
+// Count unique pages user has drawn on
+async function countUserPages(userId) {
     try {
-        currentSession = null;
-        await chrome.storage.local.remove(['supabase_session']);
+        const { count, error } = await supabaseClient
+            .from('drawings')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId);
+
+        if (error) throw error;
+
+        return count || 0;
     } catch (error) {
-        console.error('Error clearing session:', error);
+        console.error('Error counting user pages:', error);
+        return 0;
+    }
+}
+
+// Refresh subscription cache
+async function refreshSubscriptionCache() {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return null;
+        }
+
+        const userId = sessionData.session.user.id;
+
+        // Fetch profile and page count in parallel
+        const [profile, pageCount] = await Promise.all([
+            fetchUserProfile(userId),
+            countUserPages(userId)
+        ]);
+
+        const subscriptionData = {
+            userId: userId,
+            is_pro: profile.is_pro,
+            subscription_status: profile.subscription_status,
+            page_count: pageCount,
+            page_limit: FREE_TIER_PAGE_LIMIT,
+            cached_at: Date.now()
+        };
+
+        // Cache the result
+        await chrome.storage.local.set({ subscription_cache: subscriptionData });
+
+        return subscriptionData;
+    } catch (error) {
+        console.error('Error refreshing subscription cache:', error);
+        return null;
+    }
+}
+
+// Get subscription status (with caching)
+async function getSubscriptionStatus() {
+    try {
+        // Check cache first
+        const result = await chrome.storage.local.get(['subscription_cache']);
+        const cache = result.subscription_cache;
+
+        // If cache exists and is valid, return it
+        if (cache && (Date.now() - cache.cached_at) < SUBSCRIPTION_CACHE_TTL) {
+            return { success: true, data: cache };
+        }
+
+        // Cache expired or missing, refresh it
+        const freshData = await refreshSubscriptionCache();
+
+        if (freshData) {
+            return { success: true, data: freshData };
+        }
+
+        return { success: false, error: 'Not authenticated' };
+    } catch (error) {
+        console.error('Error getting subscription status:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// Check if user can draw on a specific page
+async function canDrawOnPage(pageUrl) {
+    try {
+        const status = await getSubscriptionStatus();
+
+        if (!status.success) {
+            return { canDraw: false, reason: 'Not authenticated' };
+        }
+
+        // Pro users can always draw
+        if (status.data.is_pro) {
+            return { canDraw: true, reason: 'Pro user' };
+        }
+
+        // Free user - check if they're over the limit
+        // If over limit, block ALL pages (even existing ones)
+        if (status.data.page_count > FREE_TIER_PAGE_LIMIT) {
+            return {
+                canDraw: false,
+                reason: 'Page limit exceeded',
+                page_count: status.data.page_count,
+                page_limit: FREE_TIER_PAGE_LIMIT
+            };
+        }
+
+        // At limit (exactly 5) - only allow existing pages
+        if (status.data.page_count >= FREE_TIER_PAGE_LIMIT) {
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            if (!sessionData.session) {
+                return { canDraw: false, reason: 'Not authenticated' };
+            }
+
+            const userId = sessionData.session.user.id;
+
+            // Check if user already has a drawing on this page
+            const { data: existing } = await supabaseClient
+                .from('drawings')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('page_url', pageUrl)
+                .single();
+
+            if (existing) {
+                return { canDraw: true, reason: 'Existing page' };
+            }
+
+            // New page but at limit
+            return {
+                canDraw: false,
+                reason: 'Page limit reached',
+                page_count: status.data.page_count,
+                page_limit: FREE_TIER_PAGE_LIMIT
+            };
+        }
+
+        // Under limit - allow
+        return { canDraw: true, reason: 'Under limit' };
+    } catch (error) {
+        console.error('Error checking if user can draw:', error);
+        return { canDraw: true, reason: 'Error - allowing' }; // Fail open
     }
 }
 
@@ -92,7 +281,7 @@ async function signInWithGoogle() {
             throw new Error('No access token received');
         }
 
-        // Set the session
+        // Set the session - Supabase adapter will automatically save it
         const { data: sessionData, error: sessionError } = await supabaseClient.auth.setSession({
             access_token,
             refresh_token
@@ -100,8 +289,8 @@ async function signInWithGoogle() {
 
         if (sessionError) throw sessionError;
 
-        // Save session
-        await saveSession(sessionData.session);
+        // Cache subscription status immediately
+        await refreshSubscriptionCache();
 
         return { success: true, session: sessionData.session };
     } catch (error) {
@@ -114,7 +303,8 @@ async function signInWithGoogle() {
 async function signOut() {
     try {
         await supabaseClient.auth.signOut();
-        await clearSession();
+        // Clear local subscription cache also
+        await chrome.storage.local.remove(['subscription_cache']);
         return { success: true };
     } catch (error) {
         console.error('Sign-out error:', error);
@@ -125,18 +315,11 @@ async function signOut() {
 // Get current session
 async function getSession() {
     try {
-        // Try to get session from Supabase
+        // Try to get session from Supabase (uses storageAdapter)
         const { data, error } = await supabaseClient.auth.getSession();
 
         if (error) throw error;
-
-        if (data.session) {
-            await saveSession(data.session);
-            return { session: data.session };
-        }
-
-        // No session found
-        return { session: null };
+        return { session: data.session };
     } catch (error) {
         console.error('Get session error:', error);
         return { session: null, error: error.message };
@@ -161,8 +344,10 @@ async function saveDrawingToSupabase(pageUrl, drawingData) {
             .eq('page_url', pageUrl)
             .single();
 
+        let isNewPage = false;
+
         if (existing) {
-            // Update existing drawing
+            // Update existing drawing - always allowed
             const { error: updateError } = await supabaseClient
                 .from('drawings')
                 .update({
@@ -173,7 +358,25 @@ async function saveDrawingToSupabase(pageUrl, drawingData) {
 
             if (updateError) throw updateError;
         } else {
-            // Insert new drawing
+            // NEW PAGE - Server-side validation required!
+            // Check subscription status directly from database (not cache)
+            const profile = await fetchUserProfile(userId);
+
+            if (!profile.is_pro) {
+                // Free user - check page limit from database
+                const pageCount = await countUserPages(userId);
+
+                if (pageCount >= FREE_TIER_PAGE_LIMIT) {
+                    return {
+                        success: false,
+                        error: 'Page limit reached',
+                        page_count: pageCount,
+                        page_limit: FREE_TIER_PAGE_LIMIT
+                    };
+                }
+            }
+
+            // User is Pro OR under the limit - allow insert
             const { error: insertError } = await supabaseClient
                 .from('drawings')
                 .insert({
@@ -183,9 +386,15 @@ async function saveDrawingToSupabase(pageUrl, drawingData) {
                 });
 
             if (insertError) throw insertError;
+            isNewPage = true;
         }
 
-        return { success: true };
+        // Refresh subscription cache if this was a new page (updates page count)
+        if (isNewPage) {
+            await refreshSubscriptionCache();
+        }
+
+        return { success: true, isNewPage };
     } catch (error) {
         console.error('Error saving drawing to Supabase:', error);
         return { success: false, error: error.message };
@@ -249,6 +458,33 @@ async function deleteDrawingFromSupabase(pageUrl) {
     }
 }
 
+// Submit feedback to Supabase
+async function submitFeedback(rating, message) {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, error: 'Not authenticated' };
+        }
+
+        const userId = sessionData.session.user.id;
+
+        const { error } = await supabaseClient
+            .from('feedback')
+            .insert({
+                user_id: userId,
+                rating: rating,
+                message: message
+            });
+
+        if (error) throw error;
+
+        return { success: true };
+    } catch (error) {
+        console.error('Error submitting feedback:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 // Listen for messages from popup and content scripts
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'signInWithGoogle') {
@@ -283,21 +519,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    if (message.action === 'submitFeedback') {
+        submitFeedback(message.rating, message.message).then(sendResponse);
+        return true;
+    }
+
+    if (message.action === 'getSubscriptionStatus') {
+        getSubscriptionStatus().then(sendResponse);
+        return true;
+    }
+
+    if (message.action === 'canDrawOnPage') {
+        canDrawOnPage(message.pageUrl).then(sendResponse);
+        return true;
+    }
+
+    if (message.action === 'refreshSubscription') {
+        refreshSubscriptionCache().then(data => {
+            sendResponse({ success: !!data, data });
+        });
+        return true;
+    }
+
     if (message.action === 'toggleToolbar') {
         // Forward to content script
-        chrome.tabs.sendMessage(sender.tab.id, { action: 'toggleToolbar' });
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (tabs[0]?.id) {
+                chrome.tabs.sendMessage(tabs[0].id, { action: 'toggleToolbar' });
+            }
+        });
     }
 });
 
 // Listen for auth state changes
 supabaseClient.auth.onAuthStateChange(async (event, session) => {
-    console.log('Auth state changed:', event);
+    if (DEBUG_MODE) console.log('Auth state changed:', event);
 
-    if (event === 'SIGNED_IN' && session) {
-        await saveSession(session);
-    } else if (event === 'SIGNED_OUT') {
-        await clearSession();
-
+    if (event === 'SIGNED_OUT') {
         // Notify all tabs that user signed out
         chrome.tabs.query({}, (tabs) => {
             tabs.forEach(tab => {
@@ -306,10 +564,5 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 });
             });
         });
-    } else if (event === 'TOKEN_REFRESHED' && session) {
-        await saveSession(session);
     }
 });
-
-// Load session on startup
-loadSession();

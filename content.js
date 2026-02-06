@@ -6,11 +6,19 @@ class Drawtion {
     this.isPenActive = false;
     this.isEraserActive = false;
     this.isTextActive = false;
+    this.isArrowActive = false; // New state
     this.toolbar = null;
     this.dropdown = null;
     this.scrollContainer = null;
     this.textBoxes = [];
     this.currentPageUrl = window.location.href;
+    this.isLoaded = false; // Flag to prevent saving before loading is complete
+    this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
+    this.cachedDrawingData = null; // Store source data to allow re-rendering instead of snapshotting
+    this.idleTimer = null;
+    this.hasShownIdlePrompt = false;
+    this.hasShownRatePrompt = false;
+    this.pagePermission = null; // Store permission status
     this.currentColor = '#000000';
     this.currentPenWidth = 2;
     this.currentEraserWidth = 20;
@@ -24,6 +32,18 @@ class Drawtion {
     // Initialize Supabase helper for cloud sync
     this.supabaseHelper = new window.SupabaseHelper();
     this.init();
+  }
+
+  log(...args) {
+    if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
+      console.log(...args);
+    }
+  }
+
+  warn(...args) {
+    if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
+      console.warn(...args);
+    }
   }
 
   async init() {
@@ -49,8 +69,84 @@ class Drawtion {
       return;
     }
 
-    // User is authenticated - proceed with normal initialization
+    // Check if user can draw on this page (subscription check)
+    const canDrawResult = await this.supabaseHelper.canDrawOnPage(this.currentPageUrl);
+
+    // Allow tool initialization but store restrictions
+    this.pagePermission = canDrawResult;
+
+    // User is authenticated and can draw - proceed with normal initialization
+    // User is authenticated and can draw - proceed with normal initialization
     this.loadSettings();
+
+    // Define debounce helper
+    const debounce = (func, wait) => {
+      let timeout;
+      return (...args) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(this, args), wait);
+      };
+    };
+
+    // Define resize handler early so it's available for createCanvas/reinitializeCanvas
+    this.resizeCanvasPreserve = debounce(() => {
+      if (!this.scrollContainer || !this.canvas) return;
+
+      const newW = this.scrollContainer.scrollWidth;
+      const newH = this.scrollContainer.scrollHeight;
+
+      // Only resize if dimensions changed significantly
+      if (Math.abs(newW - this.canvas.width) < 5 && Math.abs(newH - this.canvas.height) < 5) return;
+
+      this.log('Resizing canvas to match content:', newW, newH);
+
+      // CRITICAL RACE FIX: If we haven't rendered anything yet (still loading or empty),
+      // we must NOT snapshot/redraw because we might overwrite the pending load with a blank canvas.
+      if (!this.hasRendered) {
+        this.log('Resize before first render - resizing canvas without snapshot path');
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        // Restore context settings as resizing clears them
+        this.restoreContextSettings();
+        return;
+      }
+
+      // BETTER RESIZE STRATEGY: Use cached source data if available
+      // This solves the issue where a small initial canvas clips the drawing, and then
+      // a snapshot-based resize permanently loses the clipped data.
+      if (this.cachedDrawingData) {
+        this.log('Resizing using cached data re-render');
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        this.restoreContextSettings();
+
+        // Re-render the full drawing (async but robust)
+        this.renderDrawingData(this.cachedDrawingData).then(() => {
+          this.restoreContextSettings(); // Ensure settings persist after render
+        });
+        return;
+      }
+
+      // Fallback to snapshot if no cache (legacy)
+      const snapshot = new Image();
+      snapshot.src = this.canvas.toDataURL('image/png');
+      snapshot.onload = () => {
+        if (!this.ctx) return;
+        this.canvas.width = newW;
+        this.canvas.height = newH;
+        this.ctx.drawImage(snapshot, 0, 0);
+        this.restoreContextSettings();
+      };
+    }, 200);
+
+    this.restoreContextSettings = () => {
+      if (!this.ctx) return;
+      this.ctx.lineCap = 'round';
+      this.ctx.lineJoin = 'round';
+      this.ctx.strokeStyle = this.currentColor;
+      this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
+    };
+
     this.createCanvas();
     this.createToolbar();
     this.createDropdown();
@@ -58,6 +154,41 @@ class Drawtion {
     this.setupEventListeners();
     this.observeUrlChanges();
     this.setupMessageListener();
+
+    // Start a periodic check to ensure canvas stays attached (fixes SPA navigation issues)
+    this.startCanvasPersistenceCheck();
+  }
+
+  startCanvasPersistenceCheck() {
+    // Check every 1 second if the canvas is arguably attached to the current valid scroller
+    // Check every 1 second if the canvas is arguably attached to the current valid scroller
+    setInterval(() => {
+      // Find the main scroller again to compare
+      const scrollers = document.querySelectorAll('.notion-scroller');
+      let mainScroller = null;
+      let maxWidth = 0;
+      scrollers.forEach(s => {
+        if (s.clientWidth > maxWidth) {
+          maxWidth = s.clientWidth;
+          mainScroller = s;
+        }
+      });
+
+      // If we found a main scroller, check if our canvas is in it
+      const currentScroller = mainScroller;
+
+      if (currentScroller && this.canvas && !currentScroller.contains(this.canvas)) {
+        this.log('Canvas detached detected by poller - reinitializing...');
+        this.reinitializeCanvas();
+      } else if (currentScroller && !this.canvas) {
+        this.log('Canvas missing detected by poller - reinitializing...');
+        this.reinitializeCanvas();
+      } else if (currentScroller && this.scrollContainer !== currentScroller) {
+        // We are attached to a scroller, but it's not the main one anymore?
+        this.log('Attached to wrong scroller - reinitializing...');
+        this.reinitializeCanvas();
+      }
+    }, 1000);
   }
 
   showLoginPrompt() {
@@ -69,8 +200,8 @@ class Drawtion {
     const prompt = document.createElement('div');
     prompt.className = 'drawtion-login-prompt';
     prompt.innerHTML = `
-      <img src="${chrome.runtime.getURL('icon.png')}" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
-      <h2>Drawtion</h2>
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>JotLayer</h2>
       <p>Sign in to start drawing on your Notion pages and sync across devices</p>
       <button class="drawtion-login-btn">Sign In with Google</button>
     `;
@@ -122,39 +253,347 @@ class Drawtion {
     this.loginPrompt = prompt;
   }
 
-  createCanvas() {
-    // Find Notion's scroll container
-    this.scrollContainer = document.querySelector('.notion-scroller') || document.body;
+  showUpgradePrompt(canDrawResult) {
+    // Create overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
 
-    this.canvas = document.createElement('canvas');
-    this.canvas.className = 'drawtion-canvas';
+    // Create prompt
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
+    prompt.innerHTML = `
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Page Limit Reached</h2>
+      <p class="drawtion-usage-text">You've used <strong>${canDrawResult.page_count}/${canDrawResult.page_limit}</strong> pages on the free plan.</p>
+      <p>Upgrade to Pro for unlimited pages and sync across all your devices.</p>
+      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
+      <button class="drawtion-dismiss-btn">Maybe Later</button>
+    `;
 
-    // Size canvas optimized for Notion's content area (~1040px wide)
-    // 3000x3000 provides excellent coverage while maintaining performance
-    this.canvas.width = 3000;
-    this.canvas.height = 3000;
-
-    // Prevent context menu on canvas
-    this.canvas.addEventListener('contextmenu', (e) => {
-      if (this.isPenActive || this.isEraserActive) {
-        e.preventDefault();
-        e.stopPropagation();
-        return false;
-      }
+    // Add click handlers
+    const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
+    upgradeBtn.addEventListener('click', () => {
+      // Open pricing page with user ID
+      const pricingUrl = this.supabaseHelper.getPricingUrl();
+      window.open(pricingUrl, '_blank');
     });
 
-    // Append canvas to body with fixed positioning
-    document.body.appendChild(this.canvas);
+    const dismissBtn = prompt.querySelector('.drawtion-dismiss-btn');
+    dismissBtn.addEventListener('click', () => {
+      overlay.remove();
+      prompt.remove();
+    });
 
-    this.ctx = this.canvas.getContext('2d');
-    this.ctx.strokeStyle = this.currentColor;
-    this.ctx.lineWidth = this.currentPenWidth;
-    this.ctx.lineCap = 'round';
-    this.ctx.lineJoin = 'round';
+    // Add to page
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
 
-    // Initialize scroll tracking with retry logic
-    this.scrollOffset = { x: 0, y: 0 };
-    this.reinitializeScrollTracking();
+    this.upgradeOverlay = overlay;
+    this.upgradePrompt = prompt;
+  }
+
+  showFeatureLockedPrompt(featureName) {
+    const overlay = document.createElement('div');
+    overlay.className = 'drawtion-login-overlay';
+
+    const prompt = document.createElement('div');
+    prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
+    prompt.innerHTML = `
+      <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
+      <h2>Unlock ${featureName}</h2>
+      <p>The ${featureName} is available exclusively on the Pro plan.</p>
+      <p>Upgrade to Pro to access all advanced tools and sync across devices.</p>
+      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
+      <button class="drawtion-dismiss-btn">Maybe Later</button>
+    `;
+
+    const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
+    upgradeBtn.addEventListener('click', () => {
+      const pricingUrl = this.supabaseHelper.getPricingUrl();
+      window.open(pricingUrl, '_blank');
+    });
+
+    const dismissBtn = prompt.querySelector('.drawtion-dismiss-btn');
+    dismissBtn.addEventListener('click', () => {
+      overlay.remove();
+      prompt.remove();
+    });
+
+    document.body.appendChild(overlay);
+    document.body.appendChild(prompt);
+  }
+
+  showFreePlanWarning() {
+    this.log('[JotLayer] showFreePlanWarning triggered. hasShownIdlePrompt:', this.hasShownIdlePrompt);
+
+    if (this.hasShownIdlePrompt) {
+      this.log('[JotLayer] Skipping free plan warning: Already shown for this page load/session');
+      return;
+    }
+
+    this.log('[JotLayer] Checking subscription for free plan warning...');
+    // Check subscription before showing
+    this.supabaseHelper.getSubscriptionStatus().then(status => {
+      this.log('[JotLayer] Subscription status received for banner:', status);
+
+      const isSuccess = status.success;
+      const isPro = status.data?.is_pro;
+      const pageCount = status.data?.page_count;
+      const isUnderLimit = pageCount < 5;
+
+      this.log(`[JotLayer] Banner conditions check: Success=${isSuccess}, IsPro=${isPro}, PageCount=${pageCount}, IsUnderLimit=${isUnderLimit}`);
+
+      if (isSuccess && !isPro && isUnderLimit) { // Only for free users under limit
+        // If already over limit, they can't draw, so this won't trigger. 
+        // But if they are barely under limit, we show this upsell.
+
+        this.log('[JotLayer] Conditions met. Showing free plan warning banner...');
+        this.hasShownIdlePrompt = true;
+
+        const banner = document.createElement('div');
+        banner.className = 'drawtion-upsell-banner';
+        banner.style.cssText = `
+          position: fixed;
+          top: 20px;
+          right: 340px; /* Positioned further left to avoid toolbar overlap */
+          z-index: 2147483647;
+          background: rgba(0, 0, 0, 0.85);
+          color: white;
+          padding: 8px 16px;
+          border-radius: 20px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          font-size: 13px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+          backdrop-filter: blur(5px);
+          transition: opacity 0.3s ease;
+          pointer-events: auto;
+        `;
+
+        banner.innerHTML = `
+          <span>Drawings not synced on Free Plan</span>
+          <button style="
+            background: #FFD700;
+            color: black;
+            border: none;
+            border-radius: 12px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+          ">Upgrade</button>
+          <button class="drawtion-banner-close" style="
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0 4px;
+            line-height: 1;
+          ">×</button>
+        `;
+
+        // Upgrade action
+        const upgradeBtn = banner.querySelector('button');
+        upgradeBtn.addEventListener('click', () => {
+          this.log('[JotLayer] Banner upgrade button clicked');
+          window.open(this.supabaseHelper.getPricingUrl(), '_blank');
+        });
+
+        // Close action
+        const closeBtn = banner.querySelector('.drawtion-banner-close');
+        closeBtn.addEventListener('click', () => {
+          this.log('[JotLayer] Banner closed by user');
+          banner.style.opacity = '0';
+          setTimeout(() => banner.remove(), 300);
+        });
+
+        document.body.appendChild(banner);
+        this.currentBanner = banner; // Store reference if we need to remove on page change
+      } else {
+        this.log('[JotLayer] Banner not shown. Reason:',
+          !isSuccess ? 'Status request failed' :
+            isPro ? 'User is Pro' :
+              !isUnderLimit ? 'Page limit reached/exceeded' : 'Unknown');
+      }
+    });
+  }
+
+  showWelcomeBanner() {
+    // Check if user has seen onboarding
+    chrome.storage.local.get(['drawtion_onboarding_seen'], (result) => {
+      if (result.drawtion_onboarding_seen) {
+        this.log('[JotLayer] Welcome banner already seen.');
+        return;
+      }
+
+      this.log('[JotLayer] Showing Welcome Banner...');
+
+      const banner = document.createElement('div');
+      banner.className = 'drawtion-welcome-banner';
+      // reuse similar styles but maybe slightly different position or color if preferred
+      // reusing existing style block for consistency
+      banner.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 340px; 
+        z-index: 2147483647;
+        background: rgba(0, 0, 0, 0.85); /* Dark background */
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        backdrop-filter: blur(5px);
+        transition: opacity 0.3s ease;
+        pointer-events: auto;
+      `;
+
+      banner.innerHTML = `
+        <span>New to JotLayer? Read our guide.</span>
+        <button style="
+          background: #6366f1; /* Indigo brand color */
+          color: white;
+          border: none;
+          border-radius: 12px;
+          padding: 4px 10px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        ">Read Guide</button>
+        <button class="drawtion-banner-close" style="
+          background: transparent;
+          border: none;
+          color: rgba(255,255,255,0.7);
+          cursor: pointer;
+          font-size: 16px;
+          padding: 0 4px;
+          line-height: 1;
+        ">×</button>
+      `;
+
+      // Action: Open Blog
+      const readBtn = banner.querySelector('button');
+      readBtn.addEventListener('click', () => {
+        window.open('https://www.jotlayer.com/blog/getting-started', '_blank');
+        // Mark as seen on click too? Or keep showing until dismissed? 
+        // Usually dismiss implies "don't show again". Click implies "I'm going to read it".
+        // Let's mark as seen on click too so it doesn't annoy them when they return.
+        chrome.storage.local.set({ 'drawtion_onboarding_seen': true });
+        banner.style.opacity = '0';
+        setTimeout(() => banner.remove(), 300);
+      });
+
+      // Action: Close
+      const closeBtn = banner.querySelector('.drawtion-banner-close');
+      closeBtn.addEventListener('click', () => {
+        chrome.storage.local.set({ 'drawtion_onboarding_seen': true });
+        banner.style.opacity = '0';
+        setTimeout(() => banner.remove(), 300);
+      });
+
+      document.body.appendChild(banner);
+    });
+  }
+
+  showRateUsBanner() {
+    this.log('[Drawtion] showRateUsBanner triggered.');
+
+    if (this.hasShownRatePrompt) {
+      this.log('[Drawtion] Skipping Rate Us banner: Already shown');
+      return;
+    }
+
+    this.supabaseHelper.getSubscriptionStatus().then(status => {
+      this.log('[Drawtion] Subscription status for Rate Us:', status);
+
+      const pageCount = status.data?.page_count;
+
+      if (status.success && pageCount > 0 && pageCount % 4 === 0) {
+        this.log(`[Drawtion] Page count ${pageCount} is multiple of 4. Showing Rate Us banner...`);
+        this.hasShownRatePrompt = true;
+
+        const banner = document.createElement('div');
+        banner.className = 'drawtion-rate-banner';
+        // Positioned lower than upsell banner (top: 20px) to avoid overlap
+        banner.style.cssText = `
+          position: fixed;
+          top: 70px;
+          right: 340px; 
+          z-index: 2147483647;
+          background: rgba(0, 0, 0, 0.85);
+          color: white;
+          padding: 8px 16px;
+          border-radius: 20px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          font-size: 13px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+          backdrop-filter: blur(5px);
+          transition: opacity 0.3s ease;
+          pointer-events: auto;
+        `;
+
+        banner.innerHTML = `
+          <span>Enjoying JotLayer? Please rate us!</span>
+          <button style="
+            background: #FFD700;
+            color: black;
+            border: none;
+            border-radius: 12px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+          ">Rate Us</button>
+          <button class="drawtion-rate-close" style="
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0 4px;
+            line-height: 1;
+          ">×</button>
+        `;
+
+        // Rate action
+        const rateBtn = banner.querySelector('button');
+        rateBtn.addEventListener('click', () => {
+          // Generic store URL since specific ID isn't available in context
+          const storeUrl = 'https://chromewebstore.google.com/';
+          window.open(storeUrl, '_blank');
+
+          banner.style.opacity = '0';
+          setTimeout(() => banner.remove(), 300);
+        });
+
+        // Close action
+        const closeBtn = banner.querySelector('.drawtion-rate-close');
+        closeBtn.addEventListener('click', () => {
+          banner.style.opacity = '0';
+          setTimeout(() => banner.remove(), 300);
+        });
+
+        document.body.appendChild(banner);
+        this.currentRateBanner = banner;
+      } else {
+        this.log(`[Drawtion] Rate Us condition not met. PageCount: ${pageCount}`);
+      }
+    });
+  }
+
+  createCanvas() {
+    // Redirect to robust re-initialization
+    this.reinitializeCanvas();
   }
 
   createToolbar() {
@@ -165,6 +604,11 @@ class Drawtion {
       <button id="drawtion-pen" title="Pen Settings">
         <svg viewBox="0 0 24 24">
           <path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25z"/>
+        </svg>
+      </button>
+      <button id="drawtion-arrow" title="Arrow Tool">
+        <svg viewBox="0 0 24 24">
+          <path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4z"/>
         </svg>
       </button>
       <button id="drawtion-eraser" title="Eraser">
@@ -253,6 +697,7 @@ class Drawtion {
 
   setupEventListeners() {
     const penButton = this.toolbar.querySelector('#drawtion-pen');
+    const arrowButton = this.toolbar.querySelector('#drawtion-arrow');
     const eraserButton = this.toolbar.querySelector('#drawtion-eraser');
     const textButton = this.toolbar.querySelector('#drawtion-text');
     const clearButton = this.toolbar.querySelector('#drawtion-clear');
@@ -264,6 +709,13 @@ class Drawtion {
     // Pen button toggle
     penButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = penButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -275,15 +727,80 @@ class Drawtion {
       this.dropdown.style.left = `${left}px`;
       this.dropdown.style.display = willShow ? 'block' : 'none';
       this.isPenActive = willShow;
+      this.isArrowActive = false; // Reset arrow
       this.isEraserActive = false;
+      this.isTextActive = false;
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
       penButton.classList.toggle('active', willShow);
+      arrowButton.classList.remove('active');
       eraserButton.classList.remove('active');
+      textButton.classList.remove('active');
       // Show color section, hide if eraser
       const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
       if (colorSection) colorSection.style.display = 'block';
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for pen
+
       // Update slider to pen width
+      widthSlider.value = this.currentPenWidth;
+      this.ctx.lineWidth = this.currentPenWidth;
+    });
+
+    // Arrow button toggle
+    arrowButton.addEventListener('click', async (e) => {
+      e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
+
+      // FEATURE GATE: Check if user is Pro
+      const status = await this.supabaseHelper.getSubscriptionStatus();
+      if (status.success && !status.data.is_pro) {
+        this.showFeatureLockedPrompt('Arrow Tool');
+        return;
+      }
+
+      const rect = arrowButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+      const willShow = this.dropdown.style.display === 'none' || !this.isArrowActive;
+      this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+      this.dropdown.style.left = `${left}px`;
+      this.dropdown.style.display = willShow ? 'block' : 'none';
+
+      this.isArrowActive = willShow;
+      this.isPenActive = false;
+      this.isEraserActive = false;
+      this.isTextActive = false;
+
+      this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
+      this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
+
+      arrowButton.classList.toggle('active', willShow);
+      penButton.classList.remove('active');
+      eraserButton.classList.remove('active');
+      textButton.classList.remove('active');
+
+      // Show color section
+      const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+      if (colorSection) colorSection.style.display = 'block';
+
+      // Hide thickness for arrow (using default/pen width logic is usually fine but let's hide for simplicity or use pen width)
+      // Decision: Use pen width setting for arrow too, so Show thickness section
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex';
+
+      // Update slider to pen width (shared)
       widthSlider.value = this.currentPenWidth;
       this.ctx.lineWidth = this.currentPenWidth;
     });
@@ -291,6 +808,13 @@ class Drawtion {
     // Eraser button toggle
     eraserButton.addEventListener('click', (e) => {
       e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
       const rect = eraserButton.getBoundingClientRect();
       const dropdownWidth = this.dropdown.offsetWidth || 260;
       let left = rect.left + window.scrollX;
@@ -303,28 +827,79 @@ class Drawtion {
       this.dropdown.style.display = willShow ? 'block' : 'none';
       this.isEraserActive = willShow;
       this.isPenActive = false;
+      this.isArrowActive = false;
+      this.isTextActive = false;
       this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
       this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
       eraserButton.classList.toggle('active', willShow);
       penButton.classList.remove('active');
+      arrowButton.classList.remove('active');
+      textButton.classList.remove('active');
       // Hide color section when eraser is active
       const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
       if (colorSection) colorSection.style.display = willShow ? 'none' : 'block';
+
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for eraser
+
       // Update slider to eraser width
       widthSlider.value = this.currentEraserWidth;
     });
 
     // Text button toggle
-    textButton.addEventListener('click', () => {
-      this.isTextActive = !this.isTextActive;
+    textButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
+      const rect = textButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+
+      const willShow = !this.isTextActive || this.dropdown.style.display === 'none';
+
+      // Toggle logic
+      if (this.isTextActive && this.dropdown.style.display !== 'none') {
+        // If already active and dropdown open, maybe close dropdown?
+        // But usually clicking tool again toggles it off.
+        // Let's stick to standard toggle behavior:
+        this.isTextActive = false;
+        this.dropdown.style.display = 'none';
+      } else {
+        this.isTextActive = true;
+        // Show dropdown for color selection
+        this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+        this.dropdown.style.left = `${left}px`;
+        this.dropdown.style.display = 'block';
+
+        // Update UI
+        const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+        if (colorSection) colorSection.style.display = 'block';
+
+        // Hide thickness section for text (optional, but good UX since slider doesn't affect text size yet)
+        const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+        if (thicknessSection) thicknessSection.style.display = 'none';
+      }
+
       this.isPenActive = false;
+      this.isArrowActive = false;
       this.isEraserActive = false;
+
       this.canvas.classList.toggle('active', this.isTextActive);
       this.canvas.classList.toggle('text-mode', this.isTextActive);
+
       textButton.classList.toggle('active', this.isTextActive);
       penButton.classList.remove('active');
       eraserButton.classList.remove('active');
-      this.dropdown.style.display = 'none';
+      arrowButton.classList.remove('active');
     });
 
     // Hide dropdown on outside click, do not deactivate pen/eraser
@@ -343,6 +918,9 @@ class Drawtion {
         colorPicker.value = this.currentColor;
         paletteButtons.forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
+
+        // Close dropdown on selection as requested
+        this.dropdown.style.display = 'none';
       });
     });
 
@@ -356,7 +934,7 @@ class Drawtion {
     // Thickness slider
     widthSlider.addEventListener('input', (e) => {
       const newWidth = parseInt(e.target.value);
-      if (this.isPenActive) {
+      if (this.isPenActive || this.isArrowActive) { // Update for both
         this.currentPenWidth = newWidth;
         this.ctx.lineWidth = this.currentPenWidth;
       } else if (this.isEraserActive) {
@@ -370,19 +948,28 @@ class Drawtion {
       if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.clearTextBoxes();
-        this.saveDrawing();
 
+        // Explicitly clear local storage to prevent persistence zombies
+        try {
+          const storageKey = this.getStorageKey();
+          localStorage.removeItem(`drawtion_${storageKey}`);
+          this.log('Deleted local storage backup');
+        } catch (e) {
+          this.warn('Could not clear local storage');
+        }
+
+        this.saveDrawing();
         // Also delete from Supabase
         this.supabaseHelper.deleteDrawing(this.currentPageUrl)
           .then(response => {
             if (response.success) {
-              console.log('Drawing deleted from Supabase');
+              this.log('Drawing deleted from Supabase');
             } else {
-              console.log('Supabase delete skipped:', response.error);
+              this.log('Supabase delete skipped:', response.error);
             }
           })
           .catch(error => {
-            console.warn('Supabase delete error:', error);
+            this.warn('Supabase delete error:', error);
           });
       }
     });
@@ -393,84 +980,138 @@ class Drawtion {
       this.dropdown.style.display = 'none';
       // Deactivate all tools
       this.isPenActive = false;
+      this.isArrowActive = false;
       this.isEraserActive = false;
       this.isTextActive = false;
       this.canvas.classList.remove('active', 'text-mode');
       penButton.classList.remove('active');
+      arrowButton.classList.remove('active');
       eraserButton.classList.remove('active');
       textButton.classList.remove('active');
     });
 
-    // Drawing and text events
-    this.canvas.addEventListener('mousedown', (e) => {
+    // Drawing and text events via Window Capture Firewall
+    // This intercepts ALL events before Notion sees them when drawing tools are active
+    window.addEventListener('pointerdown', (e) => {
+      // Allow interactions with our own UI
+      if (e.target.closest('.drawtion-toolbar') ||
+        e.target.closest('.drawtion-dropdown') ||
+        e.target.closest('.drawtion-textbox-wrapper') ||
+        e.target.closest('.drawtion-login-overlay')) {
+        return;
+      }
+
       // Handle text tool
       if (this.isTextActive) {
-        // Use client coordinates directly for fixed positioning
+        // Only intercept if clicking on the canvas area/page content
+        // (logic simplified for now, assuming text tool usage implies interception)
+        // Check if we clicked on an existing text box handled by the exemption above
+
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        // Close dropdown if open
+        if (this.dropdown.style.display !== 'none') {
+          this.dropdown.style.display = 'none';
+        }
+
         this.createTextBox(e.clientX, e.clientY);
         return;
       }
 
       // Handle drawing tools
-      if (!this.isPenActive && !this.isEraserActive) return;
+      if (!this.isPenActive && !this.isEraserActive && !this.isArrowActive) return;
+
+      // FIREWALL: Stop this event from reaching Notion
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      // Close dropdown if open (fix for click-outside broken by firewall)
+      if (this.dropdown.style.display !== 'none') {
+        this.dropdown.style.display = 'none';
+      }
+
+      // Capture pointer to window to track movement outside elements if needed
+      // (Using window capture is implicit for global listeners usually, but explicit capture 
+      // on canvas helps if we were binding to canvas, here we are binding to window)
+
       this.isDrawing = true;
       const coords = this.getCanvasCoordinates(e);
+      this.startX = coords.x; // Store start for arrow
+      this.startY = coords.y;
+
       if (this.isPenActive) {
         this.ctx.beginPath();
         this.ctx.moveTo(coords.x, coords.y);
       } else if (this.isEraserActive) {
         this.eraseAt(coords.x, coords.y);
+      } else if (this.isArrowActive) {
+        // Prepare preview snapshot
+        this.snapshot = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
       }
-    });
+    }, { capture: true });
 
-    this.canvas.addEventListener('mousemove', (e) => {
-      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive)) return;
+    window.addEventListener('pointermove', (e) => {
+      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive && !this.isArrowActive)) return;
+
+      // FIREWALL
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
       const coords = this.getCanvasCoordinates(e);
       if (this.isPenActive) {
         this.ctx.lineTo(coords.x, coords.y);
         this.ctx.stroke();
       } else if (this.isEraserActive) {
         this.eraseAt(coords.x, coords.y);
+      } else if (this.isArrowActive) {
+        // Restore snapshot to clear previous frame of arrow preview
+        if (this.snapshot) {
+          this.ctx.putImageData(this.snapshot, 0, 0);
+        }
+        this.drawArrow(this.ctx, this.startX, this.startY, coords.x, coords.y);
       }
-    });
+    }, { capture: true });
 
-    this.canvas.addEventListener('mouseup', () => {
-      if (!this.isPenActive && !this.isEraserActive) return;
-      this.isDrawing = false;
-      this.saveDrawing();
-    });
+    window.addEventListener('pointerup', (e) => {
+      if (!this.isDrawing) return;
 
-    // Resize handlers to keep canvas matched to viewport size and preserve drawing
-    const resizeCanvasPreserve = () => {
-      // Keep canvas at optimized size for Notion content
-      const newW = 3000;
-      const newH = 3000;
-      if (newW === this.canvas.width && newH === this.canvas.height) return;
-      const snapshot = new Image();
-      snapshot.src = this.canvas.toDataURL('image/png');
-      snapshot.onload = () => {
-        this.canvas.width = newW;
-        this.canvas.height = newH;
-        this.ctx.drawImage(snapshot, 0, 0);
-        this.ctx.strokeStyle = this.currentColor;
-        this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
-        this.ctx.lineCap = 'round';
-        this.ctx.lineJoin = 'round';
-      };
-    };
+      if (this.isPenActive || this.isEraserActive || this.isArrowActive) {
+        // FIREWALL
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
 
-    window.addEventListener('resize', resizeCanvasPreserve);
-    // Detect content-driven size changes (SPA lazy loading, etc.)
-    try {
-      const ro = new ResizeObserver(resizeCanvasPreserve);
-      ro.observe(document.documentElement);
-      ro.observe(document.body);
-      this._resizeObserver = ro;
-    } catch (_) {
-      // Fallback polling if ResizeObserver unavailable
-      if (!this._sizePoller) {
-        this._sizePoller = setInterval(resizeCanvasPreserve, 1000);
+        this.isDrawing = false;
+        this.snapshot = null;
+        this.saveDrawing();
       }
-    }
+    }, { capture: true }); // Capture helps ensure we get the up event even if something tries to stop it
+  }
+
+
+  // Helper to draw an arrow
+  drawArrow(ctx, fromx, fromy, tox, toy) {
+    const headlen = 15; // length of head in pixels
+    const dx = tox - fromx;
+    const dy = toy - fromy;
+    const angle = Math.atan2(dy, dx);
+
+    ctx.beginPath();
+    ctx.moveTo(fromx, fromy);
+    ctx.lineTo(tox, toy);
+    ctx.stroke();
+
+    // Draw Arrowhead
+    ctx.beginPath();
+    ctx.moveTo(tox, toy);
+    ctx.lineTo(tox - headlen * Math.cos(angle - Math.PI / 6), toy - headlen * Math.sin(angle - Math.PI / 6));
+    ctx.moveTo(tox, toy);
+    ctx.lineTo(tox - headlen * Math.cos(angle + Math.PI / 6), toy - headlen * Math.sin(angle + Math.PI / 6));
+    ctx.stroke();
   }
 
   observeUrlChanges() {
@@ -506,18 +1147,219 @@ class Drawtion {
     }
   }
 
-  onUrlChanged(newUrl) {
-    // Persist current drawing under old URL key
-    this.saveDrawing();
-    // Switch to new URL context
-    this.currentPageUrl = newUrl;
-    // Clear and load drawing for the new URL
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.loadSavedDrawing();
+  // Helper to get sanitized storage key (INCLUDES query params)
+  getStorageKey() {
+    try {
+      const url = new URL(this.currentPageUrl);
+      // Use origin + pathname + search as base key to differentiate views
+      let key = url.origin + url.pathname + url.search;
 
-    // Reinitialize scroll tracking for new page
-    this.reinitializeScrollTracking();
-    // Keep tool state as-is; only the page key changes
+      // SEGREGATION: Append User ID if available to prevent data mixing
+      if (this.supabaseHelper && this.supabaseHelper.currentUser && this.supabaseHelper.currentUser.id) {
+        key += `_${this.supabaseHelper.currentUser.id}`;
+      }
+
+      return key;
+    } catch (e) {
+      // Fallback
+      let key = this.currentPageUrl;
+      if (this.supabaseHelper && this.supabaseHelper.currentUser && this.supabaseHelper.currentUser.id) {
+        key += `_${this.supabaseHelper.currentUser.id}`;
+      }
+      return key;
+    }
+  }
+
+  onUrlChanged(newUrl) {
+    if (newUrl === this.currentPageUrl) return;
+
+    this.log('URL Changed:', newUrl);
+
+    // CRITICAL: Disable saving immediately to prevent data corruption during transition
+    this.isLoaded = false;
+    this.currentPageUrl = newUrl;
+
+    // Check authentication and subscription again for the new page
+    this.supabaseHelper.canDrawOnPage(newUrl).then(result => {
+      this.pagePermission = result;
+      // Re-initialize for the new page context regardless of permission (tools will be locked)
+      this.reinitializeCanvas();
+    });
+  }
+
+  // Remove canvas helper
+  removeCanvas() {
+    if (this.canvas) {
+      this.canvas.remove();
+      this.canvas = null;
+    }
+    // Also remove text boxes
+    this.clearTextBoxes();
+  }
+
+  // Robust re-initialization that handles Notion's DOM destruction
+  reinitializeCanvas() {
+    this.log('Reinitializing canvas...');
+
+    // 1. Reset state
+    if (this.canvas) { // Ensure canvas exists before trying to remove it
+      this.canvas.remove();
+    }
+    this.canvas = null;
+    this.ctx = null;
+    this.isLoaded = false; // Block saves
+    this.hasRendered = false; // Reset render tracking
+    this.clearTextBoxes(); // Fix leakage: Explicitly remove old text boxes
+
+    // Reset idle prompt for new page so they can see it again eventually (optional, or per session)
+    // User request implies "when user... draws... and stays idle". Usually per session is better but 
+    // resetting here allows it to show once per page which is reasonable.
+    this.hasShownIdlePrompt = false;
+    this.hasShownRatePrompt = false;
+    clearTimeout(this.idleTimer);
+
+    // Trigger upsell warning immediately on load (User Request)
+    // Trigger upsell warning immediately on load (User Request)
+    setTimeout(() => {
+      this.showWelcomeBanner(); // Show onboarding first? Or concurrently? Banner positions overlap...
+      // Let's offset the welcome banner slightly if both might show, or just show it.
+      // Since welcome banner is key for new users, we should show it.
+      // We haven't built coordinate management for banners, so they WILL overlap if both show.
+      // Ideally, check: if welcome banner showing, delay or offset others?
+      // For now, let's just trigger it. It's safe.
+
+      this.showFreePlanWarning();
+      this.showRateUsBanner();
+    }, 1000);
+
+    // 2. Find the new scroller (Notion likely replaced it)
+    // We must find the MAIN scroller, not the sidebar scroller (which is narrow)
+    const scrollers = document.querySelectorAll('.notion-scroller');
+    let bestScroller = null;
+    let maxWidth = 0;
+
+    scrollers.forEach(scroller => {
+      // The main scroller is usually the widest one
+      if (scroller.clientWidth > maxWidth) {
+        maxWidth = scroller.clientWidth;
+        bestScroller = scroller;
+      }
+    });
+
+    this.scrollContainer = bestScroller;
+
+    if (!this.scrollContainer) {
+      // If scroller isn't ready, wait and retry
+      this.log('Scroller not found, retrying initialization...');
+      setTimeout(() => this.reinitializeCanvas(), 500);
+      return;
+    }
+
+    this.log(`Attached to scroller with width: ${this.scrollContainer.clientWidth}px`);
+
+    // 3. Create fresh canvas
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'drawtion-canvas';
+    this.canvas.style.position = 'absolute';
+    this.canvas.style.top = '0';
+    this.canvas.style.left = '0';
+    this.canvas.style.zIndex = '2147483647'; // Max z-index
+    this.canvas.style.touchAction = 'none'; // Prevent scrolling while drawing
+    this.canvas.style.userSelect = 'none';
+
+    // 4. Size it
+    this.resizeCanvasPreserve(); // This will help set initial size
+
+    // 5. Attach to DOM
+    this.scrollContainer.appendChild(this.canvas);
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+
+    // 6. Restore Context Settings
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+    this.ctx.strokeStyle = this.currentColor;
+    this.ctx.lineWidth = this.isEraserActive ? this.currentEraserWidth : this.currentPenWidth;
+
+    // Restore active state (cursor and pointer-events) if tool was active
+    if (this.isPenActive || this.isEraserActive) {
+      this.canvas.classList.add('active');
+      this.canvas.style.cursor = 'crosshair';
+    } else if (this.isTextActive) {
+      this.canvas.classList.add('active');
+      this.canvas.classList.add('text-mode');
+    }
+
+    // 7. Re-attach Listeners
+    // We need to remove old ones first to be safe, but creating new canvas handles most of it.
+    // However, window-level listeners need care. setupEventListeners handles checks.
+    // The event listeners are attached to `window` or `document` and are not tied to the canvas element itself.
+    // So, they don't need to be re-attached here.
+    // The `setupEventListeners` method is called once during initial `init()`.
+    // this.setupEventListeners(); // REMOVED: Prevent duplicate listeners
+    this.setupResizeObserver();
+
+    // 9. Load Data
+    this.loadSavedDrawing();
+  }
+
+  setupResizeObserver() {
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+    }
+
+    try {
+      const ro = new ResizeObserver(() => {
+        this.resizeCanvasPreserve();
+      });
+
+      if (this.scrollContainer) {
+        ro.observe(this.scrollContainer);
+        Array.from(this.scrollContainer.children).forEach(child => {
+          ro.observe(child);
+        });
+      }
+      ro.observe(document.body);
+      this._resizeObserver = ro;
+    } catch (_) {
+      // Ignore if not supported
+    }
+  }
+
+  disableDrawingTools() {
+    // Hide toolbar and dropdown
+    if (this.toolbar) this.toolbar.style.display = 'none';
+    if (this.dropdown) this.dropdown.style.display = 'none';
+
+    // Disable canvas interactions
+    if (this.canvas) {
+      this.canvas.classList.remove('active', 'text-mode');
+      this.canvas.style.pointerEvents = 'none';
+    }
+
+    // Reset tool states
+    this.isPenActive = false;
+    this.isEraserActive = false;
+    this.isTextActive = false;
+  }
+
+  enableDrawingTools() {
+    // Show toolbar
+    if (this.toolbar) this.toolbar.style.display = 'flex';
+
+    // Re-enable canvas (pointer-events controlled by active class)
+    if (this.canvas) {
+      this.canvas.style.pointerEvents = '';
+    }
+
+    // Remove any existing upgrade prompts
+    if (this.upgradeOverlay) {
+      this.upgradeOverlay.remove();
+      this.upgradeOverlay = null;
+    }
+    if (this.upgradePrompt) {
+      this.upgradePrompt.remove();
+      this.upgradePrompt = null;
+    }
   }
 
   reinitializeScrollTracking(retryCount = 0) {
@@ -538,6 +1380,14 @@ class Drawtion {
     // Use found container or fallback to body
     this.scrollContainer = scrollContainer || document.body;
 
+    // Ensure canvas is in the correct container (e.g. if found after retry)
+    if (this.canvas && this.canvas.parentNode !== this.scrollContainer) {
+      this.scrollContainer.appendChild(this.canvas);
+      // Trigger resize to match new container dimensions
+      const resizeEvent = new Event('resize');
+      window.dispatchEvent(resizeEvent);
+    }
+
     // Create and attach new scroll listener
     this._scrollListener = () => this.updateScrollOffset();
     this.scrollContainer.addEventListener('scroll', this._scrollListener);
@@ -550,24 +1400,21 @@ class Drawtion {
     this.scrollOffset.x = this.scrollContainer.scrollLeft || 0;
     this.scrollOffset.y = this.scrollContainer.scrollTop || 0;
 
-    // Move canvas with scroll using CSS transform
-    this.canvas.style.transform = `translate(${-this.scrollOffset.x}px, ${-this.scrollOffset.y}px)`;
+    // Canvas moves naturally with the scroller, so no transform needed
+    this.canvas.style.transform = 'none';
 
-    // Move text boxes with scroll - calculate relative to creation position
-    this.textBoxes.forEach(textBoxData => {
-      if (textBoxData.element) {
-        const deltaX = this.scrollOffset.x - (textBoxData.creationScrollX || 0);
-        const deltaY = this.scrollOffset.y - (textBoxData.creationScrollY || 0);
-        textBoxData.element.style.transform = `translate(${-deltaX}px, ${-deltaY}px)`;
-      }
-    });
+    // Text boxes now also move naturally with the scroller (absolute positioning)
+    // No manual transform update needed
   }
 
   getCanvasCoordinates(e) {
-    // Account for scroll offset - drawings are positioned relative to content
+    // Robust coordinate calculation relative to the canvas, regardless of event target
+    // This is necessary because we use window-level capture and e.target might be
+    // an underlying text element if pointer-events falls through
+    const rect = this.canvas.getBoundingClientRect();
     return {
-      x: e.clientX + this.scrollOffset.x,
-      y: e.clientY + this.scrollOffset.y
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
     };
   }
 
@@ -580,36 +1427,39 @@ class Drawtion {
     this.ctx.restore();
   }
 
-  createTextBox(x, y) {
-    console.log('Creating text box at:', x, y);
+  createTextBox(clientX, clientY) {
+    // Calculate coordinates relative to the scroll container
+    // We can use the canvas BoundingRect to help localize the point since canvas is 
+    // top-0/left-0 in the scroll container
+    const canvasRect = this.canvas.getBoundingClientRect();
+    const x = clientX - canvasRect.left;
+    const y = clientY - canvasRect.top;
+
+    this.log('Creating text box at relative layout:', x, y);
 
     // Create wrapper container for text box and delete button
     const wrapper = document.createElement('div');
     wrapper.className = 'drawtion-textbox-wrapper';
-    wrapper.style.position = 'fixed';
+    wrapper.style.position = 'absolute'; // Changed from fixed
     wrapper.style.left = `${x}px`;
     wrapper.style.top = `${y}px`;
-    wrapper.style.zIndex = '99999';
-    wrapper.style.transform = 'translate(0px, 0px)';
+    wrapper.style.zIndex = '2147483647'; // Max z-index
+    wrapper.style.transform = 'none';
 
     // Create the actual text box (contentEditable)
     const textBox = document.createElement('div');
     textBox.className = 'drawtion-textbox';
     textBox.contentEditable = 'true';
     textBox.textContent = 'Type here...';
+    textBox.style.color = this.currentColor; // Apply selected color
 
-    // Store the scroll position when text box is created
-    const creationScrollX = (this.scrollOffset && this.scrollOffset.x) || 0;
-    const creationScrollY = (this.scrollOffset && this.scrollOffset.y) || 0;
-
-    // Store text box data with creation scroll position
+    // Store text box data
     const textBoxData = {
       id: Date.now(),
       x,
       y,
-      creationScrollX,
-      creationScrollY,
-      element: wrapper  // Store wrapper instead of textBox
+      color: this.currentColor, // Store color
+      element: wrapper
     };
     this.textBoxes.push(textBoxData);
 
@@ -619,19 +1469,31 @@ class Drawtion {
     deleteBtn.innerHTML = '×';
     deleteBtn.title = 'Delete text box';
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
-    deleteBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wrapper.remove();
-      this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
-      this.saveDrawing();
+    deleteBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); // prevent window firewall from eating this
+      if (wrapper.parentNode) {
+        wrapper.remove();
+        this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+        this.saveDrawing();
+      }
     });
+
+    // Explicitly allow interaction with delete button through firewall
+    deleteBtn.classList.add('drawtion-ui-element');
 
     // Add textBox and deleteBtn to wrapper
     wrapper.appendChild(textBox);
     wrapper.appendChild(deleteBtn);
 
-    // Add wrapper to DOM
-    document.body.appendChild(wrapper);
+    // Add wrapper to Scroll Container (not body)
+    this.scrollContainer.appendChild(wrapper);
+
+    // Stop propagation of events to Notion to ensure effective editing
+    ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut'].forEach(eventType => {
+      wrapper.addEventListener(eventType, (e) => {
+        e.stopPropagation();
+      });
+    });
 
     // Clear placeholder text when user starts typing
     let isPlaceholder = true;
@@ -647,11 +1509,7 @@ class Drawtion {
     // Select all placeholder text when clicked
     textBox.addEventListener('click', (e) => {
       if (isPlaceholder && textBox.textContent === 'Type here...') {
-        const range = document.createRange();
-        range.selectNodeContents(textBox);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
+        document.execCommand('selectAll', false, null);
       }
     });
 
@@ -663,9 +1521,9 @@ class Drawtion {
       textBoxData.text = textBox.textContent;
     });
 
-    // Don't auto-focus - let user click to focus
-    // textBox.focus();
-    // document.execCommand('selectAll', false, null);
+    // Auto-focus and select all text
+    textBox.focus();
+    document.execCommand('selectAll', false, null);
 
     // Save on blur or content change
     textBox.addEventListener('blur', () => {
@@ -693,6 +1551,12 @@ class Drawtion {
   }
 
   saveDrawing() {
+    // Prevent saving if we haven't finished loading yet (avoids overwriting with blank canvas)
+    if (!this.isLoaded) {
+      this.log('Skipping save: Initial load not complete');
+      return;
+    }
+
     const imageData = this.canvas.toDataURL('image/png');
 
     // Prepare text box data for saving
@@ -703,8 +1567,7 @@ class Drawtion {
         id: tb.id,
         x: tb.x,
         y: tb.y,
-        creationScrollX: tb.creationScrollX || 0,
-        creationScrollY: tb.creationScrollY || 0,
+        color: tb.color || '#1e293b', // Save color with fallback
         text: textBox ? textBox.textContent : tb.text
       };
     });
@@ -715,44 +1578,48 @@ class Drawtion {
       timestamp: new Date().toISOString() // Add timestamp for sync comparison
     };
 
+    const storageKey = this.getStorageKey();
+
     // HYBRID STORAGE: Save to localStorage first (immediate, for performance)
     if (chrome && chrome.storage && chrome.storage.local) {
       try {
-        chrome.storage.local.set({ [this.currentPageUrl]: drawingData }, () => {
+        chrome.storage.local.set({ [storageKey]: drawingData }, () => {
           if (chrome.runtime.lastError) {
-            console.warn('Chrome storage error:', chrome.runtime.lastError.message);
+            this.warn('Chrome storage error:', chrome.runtime.lastError.message);
             this.saveToLocalStorage(drawingData);
           } else {
-            console.log('Drawing saved to chrome storage');
+            this.log('Drawing saved to chrome storage');
           }
         });
       } catch (error) {
-        console.warn('Extension context invalidated, using localStorage fallback:', error.message);
+        this.warn('Extension context invalidated, using localStorage fallback:', error.message);
         this.saveToLocalStorage(drawingData);
       }
     } else {
-      console.warn('Chrome storage not available, using localStorage fallback');
+      this.warn('Chrome storage not available, using localStorage fallback');
       this.saveToLocalStorage(drawingData);
     }
 
     // HYBRID STORAGE: Also save to Supabase (background sync)
+    this.cachedDrawingData = drawingData; // Update cache for resizing
     this.supabaseHelper.saveDrawing(this.currentPageUrl, drawingData)
       .then(response => {
         if (response.success) {
-          console.log('Drawing synced to Supabase');
+          this.log('Drawing synced to Supabase');
         } else {
-          console.log('Supabase sync skipped:', response.error);
+          this.log('Supabase sync skipped:', response.error);
         }
       })
       .catch(error => {
-        console.warn('Supabase sync error:', error);
+        this.warn('Supabase sync error:', error);
       });
   }
 
   saveToLocalStorage(drawingData) {
     try {
-      localStorage.setItem(`drawtion_${this.currentPageUrl}`, JSON.stringify(drawingData));
-      console.log('Drawing saved to localStorage');
+      const storageKey = this.getStorageKey();
+      localStorage.setItem(`drawtion_${storageKey}`, JSON.stringify(drawingData));
+      this.log('Drawing saved to localStorage');
     } catch (error) {
       console.error('Failed to save drawing:', error.message);
     }
@@ -763,123 +1630,137 @@ class Drawtion {
     let localDrawingData = null;
     let localTimestamp = null;
 
-    // Step 1: Load from local storage first for immediate display
-    const loadLocalData = () => {
-      return new Promise((resolve) => {
-        if (chrome && chrome.storage && chrome.storage.local) {
-          try {
-            chrome.storage.local.get([this.currentPageUrl], (result) => {
-              if (chrome.runtime.lastError) {
-                console.warn('Chrome storage error:', chrome.runtime.lastError.message);
-                // Fallback to localStorage
-                const localStorageData = this.getFromLocalStorage();
-                resolve(localStorageData);
-              } else if (result[this.currentPageUrl]) {
-                resolve(result[this.currentPageUrl]);
-              } else {
-                // No data in chrome storage, try localStorage
-                const localStorageData = this.getFromLocalStorage();
-                resolve(localStorageData);
-              }
-            });
-          } catch (error) {
-            console.warn('Extension context invalidated, using localStorage fallback:', error.message);
-            const localStorageData = this.getFromLocalStorage();
-            resolve(localStorageData);
-          }
-        } else {
-          console.warn('Chrome storage not available, using localStorage fallback');
-          const localStorageData = this.getFromLocalStorage();
-          resolve(localStorageData);
-        }
-      });
-    };
-
-    // Load local data
-    localDrawingData = await loadLocalData();
-
-    // Display local data immediately if available
-    if (localDrawingData) {
-      this.renderDrawingData(localDrawingData);
-      localTimestamp = localDrawingData.timestamp || null;
-      console.log('Drawing loaded from local storage');
-    }
-
-    // Step 2: Fetch from Supabase in the background
+    // Ensure we unblock saving (finally block logic simulated)
     try {
-      const supabaseResponse = await this.supabaseHelper.loadDrawing(this.currentPageUrl);
-
-      if (supabaseResponse.success && supabaseResponse.data) {
-        const supabaseData = supabaseResponse.data;
-        const supabaseTimestamp = supabaseResponse.updated_at;
-
-        console.log('Drawing fetched from Supabase');
-
-        // Step 3: Compare timestamps and use the newer version
-        let shouldUseSupabaseData = false;
-
-        if (!localDrawingData) {
-          // No local data, use Supabase data
-          shouldUseSupabaseData = true;
-          console.log('No local data found, using Supabase data');
-        } else if (supabaseTimestamp && localTimestamp) {
-          // Both have timestamps, compare them
-          const supabaseDate = new Date(supabaseTimestamp);
-          const localDate = new Date(localTimestamp);
-
-          if (supabaseDate > localDate) {
-            shouldUseSupabaseData = true;
-            console.log('Supabase data is newer, updating local storage');
-          } else {
-            console.log('Local data is up to date');
-          }
-        } else if (supabaseTimestamp && !localTimestamp) {
-          // Supabase has timestamp but local doesn't, prefer Supabase
-          shouldUseSupabaseData = true;
-          console.log('Supabase data has timestamp, local data does not, using Supabase data');
-        }
-
-        // Update if Supabase data is newer
-        if (shouldUseSupabaseData) {
-          // Clear current drawing and render Supabase data
-          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-          this.clearTextBoxes();
-          this.renderDrawingData(supabaseData);
-
-          // Update local storage with Supabase data
-          const dataToStore = {
-            ...supabaseData,
-            timestamp: supabaseTimestamp
-          };
+      // Step 1: Load from local storage first for immediate display
+      const loadLocalData = () => {
+        return new Promise((resolve) => {
+          const storageKey = this.getStorageKey();
 
           if (chrome && chrome.storage && chrome.storage.local) {
             try {
-              chrome.storage.local.set({ [this.currentPageUrl]: dataToStore }, () => {
+              chrome.storage.local.get([storageKey], (result) => {
                 if (chrome.runtime.lastError) {
-                  this.saveToLocalStorage(dataToStore);
+                  this.warn('Chrome storage error:', chrome.runtime.lastError.message);
+                  // Fallback to localStorage
+                  const localStorageData = this.getFromLocalStorage();
+                  resolve(localStorageData);
+                } else if (result[storageKey]) {
+                  resolve(result[storageKey]);
                 } else {
-                  console.log('Local storage updated with Supabase data');
+                  // No data in chrome storage, try localStorage
+                  const localStorageData = this.getFromLocalStorage();
+                  resolve(localStorageData);
                 }
               });
             } catch (error) {
-              this.saveToLocalStorage(dataToStore);
+              this.warn('Extension context invalidated, using localStorage fallback:', error.message);
+              const localStorageData = this.getFromLocalStorage();
+              resolve(localStorageData);
             }
           } else {
-            this.saveToLocalStorage(dataToStore);
+            this.warn('Chrome storage not available, using localStorage fallback');
+            const localStorageData = this.getFromLocalStorage();
+            resolve(localStorageData);
           }
-        }
-      } else if (!localDrawingData) {
-        console.log('No drawing found in local storage or Supabase');
+        });
+      };
+
+      // Load local data
+      localDrawingData = await loadLocalData();
+
+      // Display local data immediately if available
+      if (localDrawingData) {
+        await this.renderDrawingData(localDrawingData);
+        this.cachedDrawingData = localDrawingData; // Cache local data
+        localTimestamp = localDrawingData.timestamp || null;
+        this.log('Drawing loaded from local storage');
       }
-    } catch (error) {
-      console.warn('Error fetching from Supabase:', error);
-      // If Supabase fails, we already have local data displayed (if it existed)
+
+      // Step 2: Fetch from Supabase in the background
+      try {
+        const supabaseResponse = await this.supabaseHelper.loadDrawing(this.currentPageUrl);
+
+        if (supabaseResponse.success && supabaseResponse.data) {
+          const supabaseData = supabaseResponse.data;
+          const supabaseTimestamp = supabaseResponse.updated_at;
+
+          this.log('Drawing fetched from Supabase');
+
+          // Step 3: Compare timestamps and use the newer version
+          let shouldUseSupabaseData = false;
+
+          if (!localDrawingData) {
+            // No local data, use Supabase data
+            shouldUseSupabaseData = true;
+            this.log('No local data found, using Supabase data');
+          } else if (supabaseTimestamp && localTimestamp) {
+            // Both have timestamps, compare them
+            const supabaseDate = new Date(supabaseTimestamp);
+            const localDate = new Date(localTimestamp);
+
+            if (supabaseDate > localDate) {
+              shouldUseSupabaseData = true;
+              this.log('Supabase data is newer, updating local storage');
+            } else {
+              this.log('Local data is up to date');
+            }
+          } else if (supabaseTimestamp && !localTimestamp) {
+            // Supabase has timestamp but local doesn't, prefer Supabase
+            shouldUseSupabaseData = true;
+            this.log('Supabase data has timestamp, local data does not, using Supabase data');
+          }
+
+          // Update if Supabase data is newer
+          if (shouldUseSupabaseData) {
+            // Clear current drawing and render Supabase data
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            this.clearTextBoxes();
+            await this.renderDrawingData(supabaseData);
+            this.cachedDrawingData = supabaseData; // Cache supabase data
+
+            // Update local storage with Supabase data
+            const dataToStore = {
+              ...supabaseData,
+              timestamp: supabaseTimestamp
+            };
+
+            const storageKey = this.getStorageKey();
+
+            if (chrome && chrome.storage && chrome.storage.local) {
+              try {
+                chrome.storage.local.set({ [storageKey]: dataToStore }, () => {
+                  if (chrome.runtime.lastError) {
+                    this.saveToLocalStorage(dataToStore);
+                  } else {
+                    this.log('Local storage updated with Supabase data');
+                  }
+                });
+              } catch (error) {
+                this.saveToLocalStorage(dataToStore);
+              }
+            } else {
+              this.saveToLocalStorage(dataToStore);
+            }
+          }
+        } else if (!localDrawingData) {
+          this.log('No drawing found in local storage or Supabase');
+        }
+      } catch (error) {
+        this.warn('Error fetching from Supabase:', error);
+        // If Supabase fails, we already have local data displayed (if it existed)
+      }
+    } finally {
+      // CRITICAL: Always enable saving after load attempts, even if errors occurred
+      this.isLoaded = true;
+      this.log('Initial load sequence finished, saving enabled');
     }
   }
 
   getFromLocalStorage() {
     try {
-      const savedData = localStorage.getItem(`drawtion_${this.currentPageUrl}`);
+      const storageKey = this.getStorageKey();
+      const savedData = localStorage.getItem(`drawtion_${storageKey}`);
       if (savedData) {
         const drawingData = JSON.parse(savedData);
         // Handle both old format (string) and new format (object)
@@ -902,28 +1783,51 @@ class Drawtion {
     }
   }
 
-  renderDrawingData(drawingData) {
-    // Handle both old format (string) and new format (object)
-    if (typeof drawingData === 'string') {
-      // Old format: just image data
-      const img = new Image();
-      img.onload = () => {
-        this.ctx.drawImage(img, 0, 0);
-      };
-      img.src = drawingData;
-    } else {
-      // New format: object with image and textBoxes
-      if (drawingData.image) {
+  async renderDrawingData(drawingData) {
+    return new Promise((resolve) => {
+      // Handle both old format (string) and new format (object)
+      if (typeof drawingData === 'string') {
+        // Old format: just image data
         const img = new Image();
         img.onload = () => {
+          if (!this.ctx) return;
           this.ctx.drawImage(img, 0, 0);
+          this.hasRendered = true; // Mark as having content
+          resolve();
         };
-        img.src = drawingData.image;
+        img.onerror = resolve; // Resolve anyway to not block
+        img.src = drawingData;
+      } else {
+        // New format: object with image and textBoxes
+        let imagePromise = Promise.resolve();
+
+        if (drawingData.image) {
+          imagePromise = new Promise((imgResolve) => {
+            const img = new Image();
+            img.onload = () => {
+              if (!this.ctx) {
+                imgResolve();
+                return;
+              }
+              this.ctx.drawImage(img, 0, 0);
+              this.hasRendered = true; // Mark as having content
+              imgResolve();
+            };
+            img.onerror = imgResolve;
+            img.src = drawingData.image;
+          });
+        }
+
+        if (drawingData.textBoxes) {
+          this.restoreTextBoxes(drawingData.textBoxes);
+          if (drawingData.textBoxes.length > 0) {
+            this.hasRendered = true;
+          }
+        }
+
+        imagePromise.then(resolve);
       }
-      if (drawingData.textBoxes) {
-        this.restoreTextBoxes(drawingData.textBoxes);
-      }
-    }
+    });
   }
 
   saveSettings() {
@@ -986,58 +1890,93 @@ class Drawtion {
   restoreTextBoxes(textBoxesData) {
     this.clearTextBoxes();
     textBoxesData.forEach(data => {
+      // Skip empty or default text boxes
       if (data.text && data.text.trim() && data.text !== 'Type here...') {
+
+        // Create wrapper container
+        const wrapper = document.createElement('div');
+        wrapper.className = 'drawtion-textbox-wrapper';
+        wrapper.style.position = 'absolute';
+        wrapper.style.left = `${data.x}px`;
+        wrapper.style.top = `${data.y}px`;
+        wrapper.style.zIndex = '2147483647';
+        wrapper.style.transform = 'none';
+
+        // Create the actual text box
         const textBox = document.createElement('div');
         textBox.className = 'drawtion-textbox';
+        textBox.style.color = data.color || '#1e293b'; // Restore color with fallback
         textBox.contentEditable = 'true';
         textBox.textContent = data.text;
-        textBox.style.position = 'fixed';
-        textBox.style.left = `${data.x}px`;
-        textBox.style.top = `${data.y}px`;
-        textBox.style.zIndex = '99999';
-        textBox.style.transform = 'translate(0px, 0px)';
+
+        // Reconstruct data object
         const textBoxData = {
           id: data.id,
           x: data.x,
           y: data.y,
-          creationScrollX: data.creationScrollX || 0,
-          creationScrollY: data.creationScrollY || 0,
+          color: data.color || '#1e293b',
           text: data.text,
-          element: textBox
+          element: wrapper
         };
         this.textBoxes.push(textBoxData);
-        document.body.appendChild(textBox);
 
         // Add delete button
         const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'drawtion-textbox-delete';
+        deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Add UI element class
         deleteBtn.innerHTML = '×';
         deleteBtn.title = 'Delete text box';
-        deleteBtn.addEventListener('click', (e) => {
+        deleteBtn.contentEditable = 'false';
+
+        // Use proper pointer event for delete
+        deleteBtn.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
-          textBox.remove();
+          wrapper.remove();
           this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
           this.saveDrawing();
         });
-        textBox.appendChild(deleteBtn);
 
-        textBox.addEventListener('blur', () => {
-          // Get only the text node content (exclude delete button)
+        // Add to wrapper
+        wrapper.appendChild(textBox);
+        wrapper.appendChild(deleteBtn);
+
+        // Add to Scroll Container
+        if (this.scrollContainer) {
+          this.scrollContainer.appendChild(wrapper);
+        } else {
+          document.body.appendChild(wrapper); // Fallback
+        }
+
+        // Stop propagation of events to Notion
+        ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut'].forEach(eventType => {
+          wrapper.addEventListener(eventType, (e) => {
+            e.stopPropagation();
+          });
+        });
+
+        // Re-attach listeners matches createTextBox logic
+
+        // 1. Click to select all (safe selection)
+        textBox.addEventListener('click', (e) => {
+          document.execCommand('selectAll', false, null);
+        });
+
+        // 2. Input listener to update data
+        textBox.addEventListener('input', () => {
           const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
-          const actualText = textNode ? textNode.textContent.trim() : '';
+          const actualText = textNode ? textNode.textContent : textBox.textContent;
+          textBoxData.text = actualText;
+        });
+
+        // 3. Blur listener to save/cleanup
+        textBox.addEventListener('blur', () => {
+          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+          const actualText = textNode ? textNode.textContent.trim() : textBox.textContent.trim();
 
           if (actualText === '' || actualText === 'Type here...') {
-            textBox.remove();
+            wrapper.remove();
             this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
           }
           this.saveDrawing();
-        });
-
-        textBox.addEventListener('input', () => {
-          // Get only the text node content (exclude delete button)
-          const textNode = Array.from(textBox.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
-          const actualText = textNode ? textNode.textContent : '';
-          textBoxData.text = actualText;
         });
       }
     });

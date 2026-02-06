@@ -28,7 +28,7 @@ class SupabaseHelper {
             // Check authentication first
             const isAuth = await this.checkAuthStatus();
             if (!isAuth) {
-                console.log('User not authenticated, skipping Supabase save');
+                if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) console.log('User not authenticated, skipping Supabase save');
                 return { success: false, error: 'Not authenticated' };
             }
 
@@ -52,7 +52,7 @@ class SupabaseHelper {
             // Check authentication first
             const isAuth = await this.checkAuthStatus();
             if (!isAuth) {
-                console.log('User not authenticated, skipping Supabase load');
+                if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) console.log('User not authenticated, skipping Supabase load');
                 return { success: false, error: 'Not authenticated' };
             }
 
@@ -112,6 +112,57 @@ class SupabaseHelper {
             return response;
         } catch (error) {
             console.error('Error deleting from Supabase:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Get subscription status (cached)
+    async getSubscriptionStatus() {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'getSubscriptionStatus'
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error getting subscription status:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Check if user can draw on a specific page
+    async canDrawOnPage(pageUrl) {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'canDrawOnPage',
+                pageUrl: pageUrl
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error checking if can draw:', error);
+            return { canDraw: true, reason: 'Error - allowing' }; // Fail open
+        }
+    }
+
+    // Get the pricing page URL with user ID
+    getPricingUrl() {
+        if (this.currentUser && this.currentUser.id) {
+            return `https://www.jotlayer.com/pricing?uid=${this.currentUser.id}`;
+        }
+        return 'https://www.jotlayer.com/pricing';
+    }
+
+    // Refresh subscription cache
+    async refreshSubscription() {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'refreshSubscription'
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error refreshing subscription:', error);
             return { success: false, error: error.message };
         }
     }

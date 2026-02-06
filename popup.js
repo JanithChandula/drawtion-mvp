@@ -1,4 +1,10 @@
 // Popup script for authentication UI
+// Debug mode is available globally from config.js
+const log = (...args) => {
+    if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
+        console.log(...args);
+    }
+};
 document.addEventListener('DOMContentLoaded', async () => {
     const loadingState = document.getElementById('loading-state');
     const signedOutState = document.getElementById('signed-out-state');
@@ -14,12 +20,65 @@ document.addEventListener('DOMContentLoaded', async () => {
     const userEmail = document.getElementById('user-email');
     const errorText = document.getElementById('error-text');
 
+    // Subscription elements
+    const subscriptionBadge = document.getElementById('subscription-badge');
+    const usageText = document.getElementById('usage-text');
+    const usageFill = document.getElementById('usage-fill');
+    const upgradeBtn = document.getElementById('upgrade-btn');
+    const refreshBtn = document.getElementById('refresh-btn');
+    const subscriptionSection = document.getElementById('subscription-section');
+
+    let currentUserId = null;
+
     // Show specific state
     function showState(state) {
         [loadingState, signedOutState, signedInState, errorState].forEach(s => {
             s.style.display = 'none';
         });
         state.style.display = 'block';
+    }
+
+    // Update subscription UI
+    async function updateSubscriptionUI() {
+        try {
+            const response = await chrome.runtime.sendMessage({ action: 'getSubscriptionStatus' });
+
+            if (response.success && response.data) {
+                const { is_pro, subscription_status, page_count, page_limit, userId } = response.data;
+                currentUserId = userId;
+
+                if (is_pro) {
+                    // Pro or Lifetime user
+                    if (subscription_status === 'lifetime') {
+                        subscriptionBadge.textContent = 'Lifetime';
+                        subscriptionBadge.classList.remove('free', 'pro');
+                        subscriptionBadge.classList.add('lifetime');
+                    } else {
+                        subscriptionBadge.textContent = 'Pro';
+                        subscriptionBadge.classList.remove('free', 'lifetime');
+                        subscriptionBadge.classList.add('pro');
+                    }
+                    usageText.textContent = 'Unlimited pages';
+                    usageFill.style.width = '100%';
+                    usageFill.classList.add('pro');
+                    upgradeBtn.style.display = 'none';
+                } else {
+                    // Free user
+                    subscriptionBadge.textContent = 'Free';
+                    subscriptionBadge.classList.remove('pro', 'lifetime');
+                    subscriptionBadge.classList.add('free');
+                    usageText.textContent = `${page_count}/${page_limit} pages used`;
+                    const percentage = Math.min((page_count / page_limit) * 100, 100);
+                    usageFill.style.width = `${percentage}%`;
+                    usageFill.classList.remove('pro');
+
+                    // Show upgrade button
+                    upgradeBtn.style.display = 'flex';
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching subscription status:', error);
+        }
     }
 
     // Check authentication status
@@ -32,10 +91,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (response.session && response.session.user) {
                 // User is signed in
                 const user = response.session.user;
+                currentUserId = user.id;
                 userAvatar.src = user.user_metadata?.avatar_url || user.user_metadata?.picture || '';
                 userName.textContent = user.user_metadata?.full_name || user.user_metadata?.name || 'User';
                 userEmail.textContent = user.email || '';
                 showState(signedInState);
+
+                // Fetch subscription status
+                await updateSubscriptionUI();
             } else {
                 // User is not signed in
                 showState(signedOutState);
@@ -81,9 +144,144 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
+    // Upgrade button click
+    upgradeBtn.addEventListener('click', () => {
+        const pricingUrl = currentUserId
+            ? `https://www.jotlayer.com/pricing?uid=${currentUserId}`
+            : 'https://www.jotlayer.com/pricing';
+        chrome.tabs.create({ url: pricingUrl });
+    });
+
+    // Refresh subscription status button
+    refreshBtn.addEventListener('click', async () => {
+        // Show loading state
+        refreshBtn.classList.add('spinning');
+        usageText.textContent = 'Refreshing...';
+
+        try {
+            // Force refresh from server (bypass cache)
+            await chrome.runtime.sendMessage({ action: 'refreshSubscription' });
+            // Update UI with fresh data
+            await updateSubscriptionUI();
+        } catch (error) {
+            console.error('Error refreshing subscription:', error);
+        }
+
+        refreshBtn.classList.remove('spinning');
+    });
+
     // Retry button
     retryBtn.addEventListener('click', () => {
         checkAuth();
+    });
+
+
+    // Feedback handling
+    const feedbackBtn = document.getElementById('feedback-btn');
+    const feedbackModal = document.getElementById('feedback-modal');
+    const cancelFeedbackBtn = document.getElementById('cancel-feedback');
+    const submitFeedbackBtn = document.getElementById('submit-feedback');
+    const feedbackMessage = document.getElementById('feedback-message');
+    const starInputs = document.querySelectorAll('input[name="rating"]');
+
+    function resetFeedbackForm() {
+        feedbackMessage.value = '';
+        starInputs.forEach(input => input.checked = false);
+        submitFeedbackBtn.disabled = true;
+        submitFeedbackBtn.textContent = 'Submit';
+    }
+
+    // Toggle submit button based on validation
+    function validateFeedbackForm() {
+        const rating = document.querySelector('input[name="rating"]:checked');
+        const message = feedbackMessage.value.trim();
+        submitFeedbackBtn.disabled = !rating || !message;
+    }
+
+    starInputs.forEach(input => {
+        input.addEventListener('change', validateFeedbackForm);
+    });
+
+    feedbackMessage.addEventListener('input', validateFeedbackForm);
+
+    feedbackBtn.addEventListener('click', () => {
+        resetFeedbackForm();
+        feedbackModal.classList.add('active');
+    });
+
+    cancelFeedbackBtn.addEventListener('click', () => {
+        feedbackModal.classList.remove('active');
+    });
+
+    // Close modal on outside click
+    feedbackModal.addEventListener('click', (e) => {
+        if (e.target === feedbackModal) {
+            feedbackModal.classList.remove('active');
+        }
+    });
+
+    submitFeedbackBtn.addEventListener('click', async () => {
+        const ratingInput = document.querySelector('input[name="rating"]:checked');
+        if (!ratingInput) return;
+
+        const rating = parseInt(ratingInput.value);
+        const message = feedbackMessage.value.trim();
+
+        if (!message) return;
+
+        // Show loading state on button
+        submitFeedbackBtn.disabled = true;
+        submitFeedbackBtn.textContent = 'Sending...';
+
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'submitFeedback',
+                rating: rating,
+                message: message
+            });
+
+            if (chrome.runtime.lastError || !response) {
+                console.error('Connection error:', chrome.runtime.lastError);
+                submitFeedbackBtn.textContent = 'Reload Extension Needed';
+                submitFeedbackBtn.style.background = '#e53935';
+                submitFeedbackBtn.disabled = false;
+
+                // Show error message in the textarea placeholder or append a message
+                const errorMsg = document.createElement('div');
+                errorMsg.style.color = '#e53935';
+                errorMsg.style.fontSize = '12px';
+                errorMsg.style.marginTop = '8px';
+                errorMsg.style.textAlign = 'center';
+                errorMsg.textContent = 'Please go to chrome://extensions and reload Drawtion.';
+
+                // Avoid duplicates
+                const existingErr = document.querySelector('.feedback-error-msg');
+                if (existingErr) existingErr.remove();
+
+                errorMsg.className = 'feedback-error-msg';
+                document.querySelector('.modal-content').appendChild(errorMsg);
+                return;
+            }
+
+            if (response.success) {
+                // Show success feedback
+                submitFeedbackBtn.textContent = 'Sent!';
+                submitFeedbackBtn.style.background = '#4caf50';
+
+                setTimeout(() => {
+                    feedbackModal.classList.remove('active');
+                    submitFeedbackBtn.style.background = ''; // Reset color
+                }, 1000);
+            } else {
+                submitFeedbackBtn.textContent = 'Failed';
+                submitFeedbackBtn.disabled = false;
+                console.error('Feedback error:', response.error);
+            }
+        } catch (error) {
+            console.error('Error submitting feedback:', error);
+            submitFeedbackBtn.textContent = 'Error';
+            submitFeedbackBtn.disabled = false;
+        }
     });
 
     // Initial check

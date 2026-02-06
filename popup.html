@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Drawtion</title>
+  <title>JotLayer</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 
@@ -20,7 +20,7 @@
     <div id="signed-out-state" class="state" style="display: none;">
       <div class="header">
         <img src="icon.png" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
-        <h1>Drawtion</h1>
+        <h1>JotLayer</h1>
         <p class="subtitle">Sign in to sync your drawings</p>
       </div>
       <button id="sign-in-btn" class="google-btn">
@@ -42,7 +42,7 @@
     <div id="signed-in-state" class="state" style="display: none;">
       <div class="header">
         <img src="icon.png" alt="Drawtion" style="width: 40px; height: 40px; margin-bottom: 8px;">
-        <h1>Drawtion</h1>
+        <h1>JotLayer</h1>
       </div>
       <div class="user-info">
         <img id="user-avatar" src="" alt="User avatar" class="avatar">
@@ -50,8 +50,72 @@
           <p id="user-name" class="user-name"></p>
           <p id="user-email" class="user-email"></p>
         </div>
+        <span id="subscription-badge" class="subscription-badge free">Free</span>
       </div>
+
+      <!-- Subscription Status -->
+      <div id="subscription-section" class="subscription-section">
+        <div class="usage-header">
+          <div id="usage-indicator" class="usage-indicator">
+            <span id="usage-text">Loading...</span>
+            <div class="usage-bar">
+              <div id="usage-fill" class="usage-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <button id="refresh-btn" class="refresh-btn" title="Refresh subscription status">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path
+                d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+            </svg>
+          </button>
+        </div>
+        <button id="upgrade-btn" class="upgrade-btn" style="display: none;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
+          </svg>
+          Upgrade to Pro
+        </button>
+      </div>
+
+      <button id="feedback-btn" class="feedback-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" />
+        </svg>
+        Send Feedback
+      </button>
+
+      <div style="margin-top: 12px;"></div>
       <button id="sign-out-btn" class="sign-out-btn">Sign Out</button>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Send Feedback</h2>
+          <p>How is your experience?</p>
+        </div>
+
+        <div class="star-rating">
+          <input type="radio" id="star5" name="rating" value="5">
+          <label for="star5" title="5 stars"></label>
+          <input type="radio" id="star4" name="rating" value="4">
+          <label for="star4" title="4 stars"></label>
+          <input type="radio" id="star3" name="rating" value="3">
+          <label for="star3" title="3 stars"></label>
+          <input type="radio" id="star2" name="rating" value="2">
+          <label for="star2" title="2 stars"></label>
+          <input type="radio" id="star1" name="rating" value="1">
+          <label for="star1" title="1 star"></label>
+        </div>
+
+        <textarea id="feedback-message" class="feedback-textarea" placeholder="Tell us what you think..."></textarea>
+
+        <div class="modal-actions">
+          <button id="cancel-feedback" class="modal-btn cancel-btn">Cancel</button>
+          <button id="submit-feedback" class="modal-btn submit-btn">Submit</button>
+        </div>
+      </div>
     </div>
 
     <!-- Error State -->
@@ -63,6 +127,7 @@
     </div>
   </div>
 
+  <script src="config.js"></script>
   <script src="popup.js"></script>
 </body>
 

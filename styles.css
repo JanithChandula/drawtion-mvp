@@ -1,14 +1,17 @@
 /* Canvas styles */
 .drawtion-canvas {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
-  width: 3000px;
-  height: 3000px;
+  /* width and height are set dynamically by JS */
   pointer-events: none;
-  z-index: 9999;
+  z-index: 2147483647;
+  /* Max 32-bit signed integer */
   cursor: default;
   will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 
 .drawtion-canvas.active {
@@ -22,9 +25,12 @@
 
 /* Text box wrapper - contains textbox and delete button */
 .drawtion-textbox-wrapper {
-  position: fixed;
-  z-index: 99999 !important;
+  position: absolute;
+  /* Changed from fixed to flow with content */
+  z-index: 2147483647 !important;
   will-change: transform;
+  pointer-events: auto !important;
+  /* Ensure interaction */
 }
 
 /* Text box styles */
@@ -33,27 +39,26 @@
   min-width: 100px;
   min-height: 30px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.98) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 2px solid rgba(99, 102, 241, 0.8) !important;
+  background: transparent !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2px solid transparent !important;
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3),
-    0 2px 4px rgba(0, 0, 0, 0.1);
+  /* box-shadow removed to be fully transparent */
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
-  color: #1e293b !important;
+  color: #1e293b;
+  /* Default, will be overridden by inline style */
   outline: none;
   cursor: text;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .drawtion-textbox:focus {
-  border-color: rgba(99, 102, 241, 0.6);
-  box-shadow: 0 6px 24px rgba(99, 102, 241, 0.15),
-    0 4px 8px rgba(0, 0, 0, 0.08),
-    0 0 0 3px rgba(99, 102, 241, 0.1);
-  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(99, 102, 241, 0.6) !important;
+  background: rgba(255, 255, 255, 0.2) !important;
+  /* Subtle background on focus */
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
 }
 
 .drawtion-textbox:empty:before {
@@ -453,4 +458,17 @@
   font-weight: 500;
   letter-spacing: 0.3px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Global selection disabling when drawing is active */
+body.drawtion-drawing-mode * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Allow text box interaction even in drawing mode */
+body.drawtion-drawing-mode .drawtion-textbox,
+body.drawtion-drawing-mode .drawtion-textbox * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
 }

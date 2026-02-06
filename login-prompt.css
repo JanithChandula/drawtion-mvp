@@ -8,7 +8,7 @@
     padding: 32px;
     border-radius: 16px;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-    z-index: 10001;
+    z-index: 2147483647;
     text-align: center;
     min-width: 320px;
 }
@@ -56,5 +56,56 @@
     height: 100%;
     background: rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(4px);
-    z-index: 10000;
+    z-index: 2147483646;
+}
+
+/* Upgrade Prompt Styles */
+.drawtion-upgrade-prompt .drawtion-usage-text {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 8px;
+}
+
+.drawtion-upgrade-prompt .drawtion-usage-text strong {
+    color: #ffd700;
+}
+
+.drawtion-upgrade-btn {
+    background: linear-gradient(135deg, #ffd700 0%, #ffaa00 100%);
+    color: #1a1a1a;
+    border: none;
+    padding: 14px 32px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(255, 170, 0, 0.3);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin-bottom: 12px;
+    display: block;
+    width: 100%;
+}
+
+.drawtion-upgrade-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(255, 170, 0, 0.4);
+}
+
+.drawtion-dismiss-btn {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.drawtion-dismiss-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
 }

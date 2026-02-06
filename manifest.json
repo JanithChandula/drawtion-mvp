@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Drawtion-simple",
-  "version": "1.0",
-  "description": "Draw on any Notion page with a canvas overlay",
+  "name": "JotLayer - Draw on Notion",
+  "version": "1.0.2",
+  "description": "Draw, sketch, and annotate directly on your Notion pages. Transform your workspace into a digital whiteboard instantly.",
   "permissions": [
     "storage",
     "activeTab",
@@ -10,7 +10,7 @@
   ],
   "host_permissions": [
     "https://www.notion.so/*",
-    "https://*.supabase.co/*"
+    "https://yolcsrlipcjqhxvjbakn.supabase.co/*"
   ],
   "background": {
     "service_worker": "background-bundle.js"
@@ -22,7 +22,7 @@
       "48": "icon48.png",
       "128": "icon128.png"
     },
-    "default_title": "Drawtion - Sign In"
+    "default_title": "JotLayer - Sign In"
   },
   "content_scripts": [
     {
@@ -30,6 +30,7 @@
         "https://www.notion.so/*"
       ],
       "js": [
+        "config.js",
         "supabase-helper.js",
         "content.js"
       ],
