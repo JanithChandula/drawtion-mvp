@@ -569,7 +569,7 @@ class Drawtion {
         const rateBtn = banner.querySelector('button');
         rateBtn.addEventListener('click', () => {
           // Generic store URL since specific ID isn't available in context
-          const storeUrl = 'https://chromewebstore.google.com/detail/jotlayer-draw-on-notion/ohecpocaaicpngehhkkkmblpmcpgelah';
+          const storeUrl = 'https://chromewebstore.google.com/detail/jotlayer-draw-on-notion/jagldjpfejaiccobhdgofbjaemjkmpjo';
           window.open(storeUrl, '_blank');
 
           banner.style.opacity = '0';
