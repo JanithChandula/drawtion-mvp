@@ -1,0 +1,10 @@
+# Default ignored files
+/shelf/
+/workspace.xml
+drawtion-simple.code-workspace
+drawtion-simple.iml
+misc.iml
+modules.xml
+vcs.xml
+.idea.iml
+misc.xml
