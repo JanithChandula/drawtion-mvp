@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JotLayer - Draw on Notion",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Draw, sketch, and annotate directly on your Notion pages. Transform your workspace into a digital whiteboard instantly.",
   "permissions": [
     "storage",
@@ -10,7 +10,7 @@
   ],
   "host_permissions": [
     "https://www.notion.so/*",
-    "https://ijfzpdawpunxgrgchogu.supabase.co/*"
+    "https://yolcsrlipcjqhxvjbakn.supabase.co/*"
   ],
   "background": {
     "service_worker": "background-bundle.js"
