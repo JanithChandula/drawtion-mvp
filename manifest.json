@@ -10,7 +10,7 @@
   ],
   "host_permissions": [
     "https://www.notion.so/*",
-    "https://yolcsrlipcjqhxvjbakn.supabase.co/*"
+    "https://ijfzpdawpunxgrgchogu.supabase.co/*"
   ],
   "background": {
     "service_worker": "background-bundle.js"
