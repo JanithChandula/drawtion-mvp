@@ -11,6 +11,9 @@ class Drawtion {
     this.dropdown = null;
     this.scrollContainer = null;
     this.textBoxes = [];
+    this.rectangles = []; // Rectangle objects
+    this.isRectangleActive = false;
+    this.currentRectangleStyle = 'outline'; // 'outline' or 'solid'
     this.currentPageUrl = window.location.href;
     this.isLoaded = false; // Flag to prevent saving before loading is complete
     this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
@@ -621,6 +624,11 @@ class Drawtion {
           <path d="M5 4v3h5.5v12h3V7H19V4z"/>
         </svg>
       </button>
+      <button id="drawtion-rectangle" title="Rectangle Tool">
+        <svg viewBox="0 0 24 24">
+            <path d="M3 3h18v18H3V3zm2 2v14h14V5H5z"/>
+        </svg>
+      </button>
       <button id="drawtion-clear" title="Clear All Drawings">
         <svg viewBox="0 0 24 24">
           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
@@ -649,7 +657,21 @@ class Drawtion {
             <button class="drawtion-palette-color" data-color="${color}" style="background:${color}"></button>
           `).join('')}
         </div>
+        </div>
         <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="Custom Color">
+      </div>
+      <div class="drawtion-fill-style-section" style="display: none;">
+          <div class="drawtion-fill-style-label">Fill Style</div>
+          <div class="drawtion-fill-options">
+              <label class="drawtion-fill-option">
+                  <input type="radio" name="drawtion-fill-style" value="outline" checked>
+                  Border Only
+              </label>
+              <label class="drawtion-fill-option">
+                  <input type="radio" name="drawtion-fill-style" value="solid">
+                  Solid Fill
+              </label>
+          </div>
       </div>
       <div class="drawtion-thickness-section">
         <div class="drawtion-thickness-label">Thickness</div>
@@ -705,6 +727,8 @@ class Drawtion {
     const colorPicker = this.dropdown.querySelector('#drawtion-color');
     const widthSlider = this.dropdown.querySelector('#drawtion-width');
     const paletteButtons = this.dropdown.querySelectorAll('.drawtion-palette-color');
+    const rectangleButton = this.toolbar.querySelector('#drawtion-rectangle');
+    const fillStyleInputs = this.dropdown.querySelectorAll('input[name="drawtion-fill-style"]');
 
     // Pen button toggle
     penButton.addEventListener('click', (e) => {
@@ -900,6 +924,80 @@ class Drawtion {
       penButton.classList.remove('active');
       eraserButton.classList.remove('active');
       arrowButton.classList.remove('active');
+      rectangleButton.classList.remove('active');
+    });
+
+    // Rectangle button toggle
+    rectangleButton.addEventListener('click', async (e) => {
+      e.stopPropagation();
+
+      // Check permission
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
+
+      // Pro feature check (optional, but requested for Arrow so maybe for Rect too? sticking to basics for now unless prompted)
+      // FEATURE GATE: Check if user is Pro
+      const status = await this.supabaseHelper.getSubscriptionStatus();
+      if (status.success && !status.data.is_pro) {
+        this.showFeatureLockedPrompt('Rectangle Tool');
+        return;
+      }
+
+      const rect = rectangleButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+
+      const willShow = !this.isRectangleActive || this.dropdown.style.display === 'none';
+
+      if (this.isRectangleActive && this.dropdown.style.display !== 'none') {
+        this.isRectangleActive = false;
+        this.dropdown.style.display = 'none';
+      } else {
+        this.isRectangleActive = true;
+        this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+        this.dropdown.style.left = `${left}px`;
+        this.dropdown.style.display = 'block';
+
+        // Show color section
+        const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+        if (colorSection) colorSection.style.display = 'block';
+
+        // Show Fill Style section
+        const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+        if (fillStyleSection) fillStyleSection.style.display = 'flex';
+
+        // Hide thickness (rectangles have fixed border width usually, or use pen width? let's hide for simplicity)
+        const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+        if (thicknessSection) thicknessSection.style.display = 'flex'; // Use thickness for border
+      }
+
+      this.isPenActive = false;
+      this.isArrowActive = false;
+      this.isEraserActive = false;
+      this.isTextActive = false;
+
+      this.canvas.classList.toggle('active', this.isRectangleActive);
+      this.canvas.classList.remove('text-mode');
+      this.canvas.style.cursor = this.isRectangleActive ? 'crosshair' : 'default';
+
+      rectangleButton.classList.toggle('active', this.isRectangleActive);
+      penButton.classList.remove('active');
+      eraserButton.classList.remove('active');
+      arrowButton.classList.remove('active');
+      textButton.classList.remove('active');
+    });
+
+    // Fill Style Selection
+    fillStyleInputs.forEach(input => {
+      input.addEventListener('change', (e) => {
+        this.currentRectangleStyle = e.target.value;
+      });
     });
 
     // Hide dropdown on outside click, do not deactivate pen/eraser
@@ -948,6 +1046,7 @@ class Drawtion {
       if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.clearTextBoxes();
+        this.clearRectangles(); // Clear rectangles
 
         // Explicitly clear local storage to prevent persistence zombies
         try {
@@ -983,11 +1082,13 @@ class Drawtion {
       this.isArrowActive = false;
       this.isEraserActive = false;
       this.isTextActive = false;
+      this.isRectangleActive = false;
       this.canvas.classList.remove('active', 'text-mode');
       penButton.classList.remove('active');
       arrowButton.classList.remove('active');
       eraserButton.classList.remove('active');
       textButton.classList.remove('active');
+      rectangleButton.classList.remove('active');
     });
 
     // Drawing and text events via Window Capture Firewall
@@ -1001,6 +1102,7 @@ class Drawtion {
       if (target.closest('.drawtion-toolbar') ||
         target.closest('.drawtion-dropdown') ||
         target.closest('.drawtion-textbox-wrapper') ||
+        target.closest('.drawtion-rectangle-wrapper') ||
         target.closest('.drawtion-login-overlay')) {
         return;
       }
@@ -1025,7 +1127,7 @@ class Drawtion {
       }
 
       // Handle drawing tools
-      if (!this.isPenActive && !this.isEraserActive && !this.isArrowActive) return;
+      if (!this.isPenActive && !this.isEraserActive && !this.isArrowActive && !this.isRectangleActive) return;
 
       // FIREWALL: Stop this event from reaching Notion
       e.preventDefault();
@@ -1046,7 +1148,9 @@ class Drawtion {
       this.startX = coords.x; // Store start for arrow
       this.startY = coords.y;
 
-      if (this.isPenActive) {
+      if (this.isRectangleActive) {
+        this.createRectangle(coords.x, coords.y);
+      } else if (this.isPenActive) {
         this.ctx.beginPath();
         this.ctx.moveTo(coords.x, coords.y);
       } else if (this.isEraserActive) {
@@ -1058,7 +1162,7 @@ class Drawtion {
     }, { capture: true });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive && !this.isArrowActive)) return;
+      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive && !this.isArrowActive && !this.isRectangleActive)) return;
 
       // FIREWALL
       e.preventDefault();
@@ -1077,13 +1181,15 @@ class Drawtion {
           this.ctx.putImageData(this.snapshot, 0, 0);
         }
         this.drawArrow(this.ctx, this.startX, this.startY, coords.x, coords.y);
+      } else if (this.isRectangleActive) {
+        this.updateRectanglePreview(coords.x, coords.y);
       }
     }, { capture: true });
 
     window.addEventListener('pointerup', (e) => {
       if (!this.isDrawing) return;
 
-      if (this.isPenActive || this.isEraserActive || this.isArrowActive) {
+      if (this.isPenActive || this.isEraserActive || this.isArrowActive || this.isRectangleActive) {
         // FIREWALL
         e.preventDefault();
         e.stopPropagation();
@@ -1091,6 +1197,9 @@ class Drawtion {
 
         this.isDrawing = false;
         this.snapshot = null;
+        if (this.isRectangleActive) {
+          this.finalizeRectangle();
+        }
         this.saveDrawing();
       }
     }, { capture: true }); // Capture helps ensure we get the up event even if something tries to stop it
@@ -1198,7 +1307,9 @@ class Drawtion {
       this.canvas = null;
     }
     // Also remove text boxes
+    // Also remove text boxes
     this.clearTextBoxes();
+    this.clearRectangles();
   }
 
   // Robust re-initialization that handles Notion's DOM destruction
@@ -1213,7 +1324,9 @@ class Drawtion {
     this.ctx = null;
     this.isLoaded = false; // Block saves
     this.hasRendered = false; // Reset render tracking
+    this.hasRendered = false; // Reset render tracking
     this.clearTextBoxes(); // Fix leakage: Explicitly remove old text boxes
+    this.clearRectangles();
 
     // Reset idle prompt for new page so they can see it again eventually (optional, or per session)
     // User request implies "when user... draws... and stays idle". Usually per session is better but 
@@ -1584,9 +1697,28 @@ class Drawtion {
       };
     });
 
+    // Prepare rectangle data for saving
+    const rectanglesData = this.rectangles.map(rect => {
+      const element = rect.element;
+      // Don't save if element is missing
+      if (!element) return null;
+
+      return {
+        id: rect.id,
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        color: rect.color,
+        style: rect.style
+      };
+    }).filter(r => r !== null);
+
+
     const drawingData = {
       image: imageData,
       textBoxes: textBoxesData,
+      rectangles: rectanglesData, // Save rectangles
       timestamp: new Date().toISOString() // Add timestamp for sync comparison
     };
 
@@ -1837,6 +1969,13 @@ class Drawtion {
           }
         }
 
+        if (drawingData.rectangles) {
+          this.restoreRectangles(drawingData.rectangles);
+          if (drawingData.rectangles.length > 0) {
+            this.hasRendered = true;
+          }
+        }
+
         imagePromise.then(resolve);
       }
     });
@@ -2043,6 +2182,7 @@ class Drawtion {
 
     // Clear all text boxes
     this.clearTextBoxes();
+    this.clearRectangles();
 
     // Show login prompt
     this.showLoginPrompt();
@@ -2122,6 +2262,316 @@ class Drawtion {
       if (tb.element) tb.element.remove();
     });
     this.textBoxes = [];
+  }
+
+  // --- Rectangle Methods ---
+
+  createRectangle(x, y) {
+    this.activeRectangle = {
+      startX: x,
+      startY: y,
+      element: document.createElement('div'),
+      wrapper: document.createElement('div')
+    };
+
+    const wrapper = this.activeRectangle.wrapper;
+    wrapper.className = 'drawtion-rectangle-wrapper';
+    wrapper.style.left = `${x}px`;
+    wrapper.style.top = `${y}px`;
+    wrapper.style.width = '0px';
+    wrapper.style.height = '0px';
+
+    const rect = this.activeRectangle.element;
+    rect.className = 'drawtion-rectangle';
+
+    // Apply styles
+    if (this.currentRectangleStyle === 'solid') {
+      rect.style.backgroundColor = this.currentColor;
+      rect.style.border = 'none';
+    } else {
+      rect.style.backgroundColor = 'transparent';
+      rect.style.border = `${this.currentPenWidth}px solid ${this.currentColor}`;
+    }
+
+    wrapper.appendChild(rect);
+
+    if (this.scrollContainer) {
+      this.scrollContainer.appendChild(wrapper);
+    } else {
+      document.body.appendChild(wrapper);
+    }
+  }
+
+  updateRectanglePreview(x, y) {
+    if (!this.activeRectangle) return;
+
+    const startX = this.activeRectangle.startX;
+    const startY = this.activeRectangle.startY;
+
+    const width = Math.abs(x - startX);
+    const height = Math.abs(y - startY);
+    const left = Math.min(x, startX);
+    const top = Math.min(y, startY);
+
+    const wrapper = this.activeRectangle.wrapper;
+    wrapper.style.left = `${left}px`;
+    wrapper.style.top = `${top}px`;
+    wrapper.style.width = `${width}px`;
+    wrapper.style.height = `${height}px`;
+  }
+
+  finalizeRectangle() {
+    if (!this.activeRectangle) return;
+
+    const wrapper = this.activeRectangle.wrapper;
+
+    // If rectangle is too small, discard it
+    if (parseInt(wrapper.style.width) < 5 || parseInt(wrapper.style.height) < 5) {
+      wrapper.remove();
+      this.activeRectangle = null;
+      return;
+    }
+
+    const rectData = {
+      id: Date.now().toString() + Math.random().toString().substr(2, 5),
+      x: parseFloat(wrapper.style.left),
+      y: parseFloat(wrapper.style.top),
+      width: parseFloat(wrapper.style.width),
+      height: parseFloat(wrapper.style.height),
+      color: this.currentColor,
+      style: this.currentRectangleStyle,
+      element: wrapper
+    };
+
+    this.rectangles.push(rectData);
+
+    // Add handles and UI
+    this.createResizeHandles(wrapper, rectData);
+    this.createRectangleMoveHandle(wrapper, rectData);
+    this.createRectangleDeleteButton(wrapper, rectData);
+
+    this.activeRectangle = null;
+  }
+
+  createResizeHandles(wrapper, rectData) {
+    const handles = ['nw', 'ne', 'sw', 'se'];
+
+    handles.forEach(pos => {
+      const handle = document.createElement('div');
+      handle.className = `drawtion-resize-handle drawtion-handle-${pos} drawtion-ui-element`;
+
+      let isResizing = false;
+      let startX, startY;
+      let startLeft, startTop, startWidth, startHeight;
+
+      const onPointerDown = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        isResizing = true;
+        wrapper.classList.add('resizing');
+
+        startX = e.clientX;
+        startY = e.clientY;
+        startLeft = parseFloat(wrapper.style.left);
+        startTop = parseFloat(wrapper.style.top);
+        startWidth = parseFloat(wrapper.style.width);
+        startHeight = parseFloat(wrapper.style.height);
+
+        handle.setPointerCapture(e.pointerId);
+      };
+
+      const onPointerMove = (e) => {
+        if (!isResizing) return;
+        e.stopPropagation();
+        e.preventDefault();
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        let newLeft = startLeft;
+        let newTop = startTop;
+        let newWidth = startWidth;
+        let newHeight = startHeight;
+
+        // Calculate new dimensions based on handle position
+        if (pos.includes('w')) { // Left side
+          newWidth = startWidth - dx;
+          newLeft = startLeft + dx;
+        } else { // Right side
+          newWidth = startWidth + dx;
+        }
+
+        if (pos.includes('n')) { // Top side
+          newHeight = startHeight - dy;
+          newTop = startTop + dy;
+        } else { // Bottom side
+          newHeight = startHeight + dy;
+        }
+
+        // Apply constraints (min size)
+        if (newWidth >= 10) {
+          wrapper.style.width = `${newWidth}px`;
+          wrapper.style.left = `${newLeft}px`;
+          rectData.width = newWidth;
+          rectData.x = newLeft;
+        }
+        if (newHeight >= 10) {
+          wrapper.style.height = `${newHeight}px`;
+          wrapper.style.top = `${newTop}px`;
+          rectData.height = newHeight;
+          rectData.y = newTop;
+        }
+      };
+
+      const onPointerUp = (e) => {
+        if (isResizing) {
+          isResizing = false;
+          wrapper.classList.remove('resizing');
+          this.saveDrawing();
+          handle.releasePointerCapture(e.pointerId);
+        }
+      };
+
+      handle.addEventListener('pointerdown', onPointerDown);
+      handle.addEventListener('pointermove', onPointerMove);
+      handle.addEventListener('pointerup', onPointerUp);
+      handle.addEventListener('pointercancel', onPointerUp);
+
+      wrapper.appendChild(handle);
+    });
+  }
+
+  createRectangleMoveHandle(wrapper, rectData) {
+    const moveHandle = document.createElement('div');
+    moveHandle.className = 'drawtion-textbox-move drawtion-ui-element'; // Reuse style
+    moveHandle.innerHTML = `
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="white">
+            <path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>
+        </svg>
+        `;
+    moveHandle.title = 'Move rectangle';
+
+    let isDragging = false;
+    let startX, startY, initialLeft, initialTop;
+
+    const onPointerDown = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      initialLeft = parseFloat(wrapper.style.left || 0);
+      initialTop = parseFloat(wrapper.style.top || 0);
+
+      moveHandle.style.cursor = 'grabbing';
+      document.body.style.cursor = 'grabbing';
+
+      moveHandle.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      e.stopPropagation();
+      e.preventDefault();
+
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      const newLeft = initialLeft + dx;
+      const newTop = initialTop + dy;
+
+      wrapper.style.left = `${newLeft}px`;
+      wrapper.style.top = `${newTop}px`;
+
+      // Update data object
+      rectData.x = newLeft;
+      rectData.y = newTop;
+    };
+
+    const onPointerUp = (e) => {
+      if (isDragging) {
+        isDragging = false;
+        moveHandle.style.cursor = 'grab';
+        document.body.style.cursor = '';
+        this.saveDrawing();
+        moveHandle.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    moveHandle.addEventListener('pointerdown', onPointerDown);
+    moveHandle.addEventListener('pointermove', onPointerMove);
+    moveHandle.addEventListener('pointerup', onPointerUp);
+    moveHandle.addEventListener('pointercancel', onPointerUp);
+
+    wrapper.appendChild(moveHandle);
+  }
+
+  createRectangleDeleteButton(wrapper, rectData) {
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Reuse style
+    deleteBtn.innerHTML = '×';
+    deleteBtn.title = 'Delete rectangle';
+
+    deleteBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (wrapper && wrapper.parentNode) {
+        wrapper.remove();
+        this.rectangles = this.rectangles.filter(r => r.id !== rectData.id);
+        this.saveDrawing();
+      }
+    });
+
+    wrapper.appendChild(deleteBtn);
+  }
+
+  clearRectangles() {
+    this.rectangles.forEach(rect => {
+      if (rect.element) rect.element.remove();
+    });
+    this.rectangles = [];
+  }
+
+  restoreRectangles(rectanglesData) {
+    this.clearRectangles();
+    if (!rectanglesData) return;
+
+    rectanglesData.forEach(data => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'drawtion-rectangle-wrapper';
+      wrapper.style.left = `${data.x}px`;
+      wrapper.style.top = `${data.y}px`;
+      wrapper.style.width = `${data.width}px`;
+      wrapper.style.height = `${data.height}px`;
+
+      const rect = document.createElement('div');
+      rect.className = 'drawtion-rectangle';
+
+      if (data.style === 'solid') {
+        rect.style.backgroundColor = data.color;
+        rect.style.border = 'none';
+      } else {
+        rect.style.backgroundColor = 'transparent';
+        rect.style.border = `${this.currentPenWidth}px solid ${data.color}`;
+      }
+
+      wrapper.appendChild(rect);
+
+      const rectData = {
+        ...data,
+        element: wrapper
+      };
+      this.rectangles.push(rectData);
+
+      this.createResizeHandles(wrapper, rectData);
+      this.createRectangleMoveHandle(wrapper, rectData);
+      this.createRectangleDeleteButton(wrapper, rectData);
+
+      if (this.scrollContainer) {
+        this.scrollContainer.appendChild(wrapper);
+      } else {
+        document.body.appendChild(wrapper);
+      }
+    });
   }
 }
 
