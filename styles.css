@@ -96,7 +96,8 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #3b82f6; /* Blue for move */
+  background: #3b82f6;
+  /* Blue for move */
   color: white;
   border: 2px solid white;
   font-size: 12px;
@@ -119,6 +120,108 @@
 .drawtion-textbox-wrapper:hover .drawtion-textbox-delete,
 .drawtion-textbox-wrapper:hover .drawtion-textbox-move {
   display: flex;
+}
+
+/* Rectangle Styles */
+.drawtion-rectangle-wrapper {
+  position: absolute;
+  z-index: 2147483646;
+  /* Just below text boxes */
+  will-change: transform, width, height;
+  pointer-events: auto !important;
+}
+
+.drawtion-rectangle {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  /* Includes border in width/height */
+}
+
+/* Resize Handles */
+.drawtion-resize-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: white;
+  border: 2px solid #3b82f6;
+  border-radius: 50%;
+  z-index: 2;
+  display: none;
+  /* Hidden by default */
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.drawtion-rectangle-wrapper:hover .drawtion-resize-handle,
+.drawtion-rectangle-wrapper.resizing .drawtion-resize-handle,
+.drawtion-rectangle-wrapper:hover .drawtion-textbox-delete,
+.drawtion-rectangle-wrapper:hover .drawtion-textbox-move {
+  display: flex !important;
+}
+
+.drawtion-handle-nw {
+  top: -6px;
+  left: -6px;
+  cursor: nw-resize;
+}
+
+.drawtion-handle-ne {
+  top: -6px;
+  right: -6px;
+  cursor: ne-resize;
+}
+
+.drawtion-handle-sw {
+  bottom: -6px;
+  left: -6px;
+  cursor: sw-resize;
+}
+
+.drawtion-handle-se {
+  bottom: -6px;
+  right: -6px;
+  cursor: se-resize;
+}
+
+/* Fill Style Radio Buttons */
+.drawtion-fill-style-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.drawtion-fill-style-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.drawtion-fill-options {
+  display: flex;
+  gap: 12px;
+}
+
+.drawtion-fill-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #334155;
+  cursor: pointer;
+}
+
+.drawtion-fill-option input[type="radio"] {
+  accent-color: #6366f1;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 .drawtion-textbox-delete:hover {
@@ -160,9 +263,9 @@
 .drawtion-toolbar button {
   background: rgba(248, 250, 252, 0.6);
   border: none;
-  padding: 8px;
+  padding: 5px;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 6px;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
@@ -189,12 +292,12 @@
 
 /* Close button - circular red badge style */
 #drawtion-close {
-  padding: 8px !important;
+  padding: 5px !important;
   background: #ef4444 !important;
   border: 2px solid white !important;
   border-radius: 50% !important;
-  width: 32px !important;
-  height: 32px !important;
+  width: 19px !important;
+  height: 19px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -202,8 +305,8 @@
 }
 
 #drawtion-close svg {
-  width: 14px;
-  height: 14px;
+  width: 10px;
+  height: 10px;
   fill: white;
 }
 
@@ -238,8 +341,8 @@
 }
 
 .drawtion-toolbar button svg {
-  width: 22px;
-  height: 22px;
+  width: 13px;
+  height: 13px;
   fill: #334155;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;

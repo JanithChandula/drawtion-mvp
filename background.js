@@ -212,12 +212,15 @@ async function canDrawOnPage(pageUrl) {
             const userId = sessionData.session.user.id;
 
             // Check if user already has a drawing on this page
-            const { data: existing } = await supabaseClient
+            // Use limit(1) to be safe against duplicates
+            const { data: existingData } = await supabaseClient
                 .from('drawings')
                 .select('id')
                 .eq('user_id', userId)
                 .eq('page_url', pageUrl)
-                .single();
+                .limit(1);
+
+            const existing = existingData && existingData.length > 0 ? existingData[0] : null;
 
             if (existing) {
                 return { canDraw: true, reason: 'Existing page' };
@@ -337,12 +340,16 @@ async function saveDrawingToSupabase(pageUrl, drawingData) {
         const userId = sessionData.session.user.id;
 
         // Check if drawing already exists for this page
-        const { data: existing, error: fetchError } = await supabaseClient
+        // Use maybeSingle() to avoid errors if duplicates exist (though ideally they shouldn't)
+        // Or better yet, just select 'id' and limit(1) to be safe against duplicates
+        const { data: existingData, error: fetchError } = await supabaseClient
             .from('drawings')
             .select('id')
             .eq('user_id', userId)
             .eq('page_url', pageUrl)
-            .single();
+            .limit(1); // Get any existing match
+
+        const existing = existingData && existingData.length > 0 ? existingData[0] : null;
 
         let isNewPage = false;
 
@@ -416,7 +423,9 @@ async function loadDrawingFromSupabase(pageUrl) {
             .select('drawing_data, updated_at')
             .eq('user_id', userId)
             .eq('page_url', pageUrl)
-            .single();
+            .order('updated_at', { ascending: false }) // Get the latest one
+            .limit(1)
+            .maybeSingle();
 
         if (error) {
             if (error.code === 'PGRST116') {
