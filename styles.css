@@ -88,7 +88,36 @@
   z-index: 1;
 }
 
-.drawtion-textbox-wrapper:hover .drawtion-textbox-delete {
+/* Text box move handle */
+.drawtion-textbox-move {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #3b82f6; /* Blue for move */
+  color: white;
+  border: 2px solid white;
+  font-size: 12px;
+  line-height: 1;
+  cursor: grab;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+  z-index: 1;
+}
+
+.drawtion-textbox-move:active {
+  cursor: grabbing;
+  background: #2563eb;
+  transform: scale(1.1);
+}
+
+.drawtion-textbox-wrapper:hover .drawtion-textbox-delete,
+.drawtion-textbox-wrapper:hover .drawtion-textbox-move {
   display: flex;
 }
 

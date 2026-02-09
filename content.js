@@ -1463,6 +1463,9 @@ class Drawtion {
     };
     this.textBoxes.push(textBoxData);
 
+    // Create move handle
+    this.createMoveHandle(wrapper, textBoxData);
+
     // Create delete button as sibling (not child) of textBox
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete';
@@ -1920,6 +1923,9 @@ class Drawtion {
         };
         this.textBoxes.push(textBoxData);
 
+        // Create move handle
+        this.createMoveHandle(wrapper, textBoxData);
+
         // Add delete button
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Add UI element class
@@ -2024,6 +2030,75 @@ class Drawtion {
 
     // Show login prompt
     this.showLoginPrompt();
+  }
+
+  createMoveHandle(wrapper, textBoxData) {
+    const moveHandle = document.createElement('div');
+    moveHandle.className = 'drawtion-textbox-move drawtion-ui-element';
+    moveHandle.innerHTML = `
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="white">
+        <path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>
+      </svg>
+    `;
+    moveHandle.title = 'Move text box';
+
+    let isDragging = false;
+    let startX, startY, initialLeft, initialTop;
+
+    const onPointerDown = (e) => {
+      e.stopPropagation();
+      e.preventDefault(); // Prevent text selection
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      initialLeft = parseFloat(wrapper.style.left || 0);
+      initialTop = parseFloat(wrapper.style.top || 0);
+
+      moveHandle.style.cursor = 'grabbing';
+      document.body.style.cursor = 'grabbing';
+
+      // Capture pointer to track movement outside the handle
+      moveHandle.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      e.stopPropagation();
+      e.preventDefault();
+
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      const newLeft = initialLeft + dx;
+      const newTop = initialTop + dy;
+
+      wrapper.style.left = `${newLeft}px`;
+      wrapper.style.top = `${newTop}px`;
+    };
+
+    const onPointerUp = (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      moveHandle.style.cursor = 'grab';
+      document.body.style.cursor = '';
+      moveHandle.releasePointerCapture(e.pointerId);
+
+      // Update data and save
+      textBoxData.x = parseFloat(wrapper.style.left);
+      textBoxData.y = parseFloat(wrapper.style.top);
+      this.saveDrawing();
+    };
+
+    moveHandle.addEventListener('pointerdown', onPointerDown);
+    moveHandle.addEventListener('pointermove', onPointerMove);
+    moveHandle.addEventListener('pointerup', onPointerUp);
+
+    // Safety check for lost pointer capture
+    moveHandle.addEventListener('lostpointercapture', (e) => {
+      if (isDragging) onPointerUp(e);
+    });
+
+    wrapper.appendChild(moveHandle);
   }
 
   clearTextBoxes() {
