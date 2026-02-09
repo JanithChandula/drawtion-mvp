@@ -994,10 +994,14 @@ class Drawtion {
     // This intercepts ALL events before Notion sees them when drawing tools are active
     window.addEventListener('pointerdown', (e) => {
       // Allow interactions with our own UI
-      if (e.target.closest('.drawtion-toolbar') ||
-        e.target.closest('.drawtion-dropdown') ||
-        e.target.closest('.drawtion-textbox-wrapper') ||
-        e.target.closest('.drawtion-login-overlay')) {
+      // Fix: Check if target is an Element before calling closest
+      const target = e.target.nodeType === Node.TEXT_NODE ? e.target.parentElement : e.target;
+      if (!target || !target.closest) return; // Safety check
+
+      if (target.closest('.drawtion-toolbar') ||
+        target.closest('.drawtion-dropdown') ||
+        target.closest('.drawtion-textbox-wrapper') ||
+        target.closest('.drawtion-login-overlay')) {
         return;
       }
 
@@ -1474,10 +1478,15 @@ class Drawtion {
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // prevent window firewall from eating this
-      if (wrapper.parentNode) {
-        wrapper.remove();
-        this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
-        this.saveDrawing();
+      // Safe removal: Check if still connected multiple ways and handle errors
+      if (wrapper && wrapper.parentNode && document.contains(wrapper)) {
+        try {
+          wrapper.remove();
+          this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+          this.saveDrawing();
+        } catch (err) {
+          // Ignore NotFoundError if it was removed by race condition (e.g. blur)
+        }
       }
     });
 
@@ -1936,9 +1945,16 @@ class Drawtion {
         // Use proper pointer event for delete
         deleteBtn.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
-          wrapper.remove();
-          this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
-          this.saveDrawing();
+          // Safe removal
+          if (wrapper && wrapper.parentNode && document.contains(wrapper)) {
+            try {
+              wrapper.remove();
+              this.textBoxes = this.textBoxes.filter(tb => tb.id !== textBoxData.id);
+              this.saveDrawing();
+            } catch (err) {
+              // Ignore
+            }
+          }
         });
 
         // Add to wrapper
