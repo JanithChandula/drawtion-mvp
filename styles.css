@@ -263,9 +263,9 @@
 .drawtion-toolbar button {
   background: rgba(248, 250, 252, 0.6);
   border: none;
-  padding: 8px;
+  padding: 5px;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 6px;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
@@ -292,12 +292,12 @@
 
 /* Close button - circular red badge style */
 #drawtion-close {
-  padding: 8px !important;
+  padding: 5px !important;
   background: #ef4444 !important;
   border: 2px solid white !important;
   border-radius: 50% !important;
-  width: 32px !important;
-  height: 32px !important;
+  width: 19px !important;
+  height: 19px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -305,8 +305,8 @@
 }
 
 #drawtion-close svg {
-  width: 14px;
-  height: 14px;
+  width: 10px;
+  height: 10px;
   fill: white;
 }
 
@@ -341,8 +341,8 @@
 }
 
 .drawtion-toolbar button svg {
-  width: 22px;
-  height: 22px;
+  width: 13px;
+  height: 13px;
   fill: #334155;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;

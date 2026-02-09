@@ -14,6 +14,8 @@ class Drawtion {
     this.rectangles = []; // Rectangle objects
     this.isRectangleActive = false;
     this.currentRectangleStyle = 'outline'; // 'outline' or 'solid'
+    this.isHighlighterActive = false;
+    this.currentHighlighterWidth = 20; // Wide default for highlighter
     this.currentPageUrl = window.location.href;
     this.isLoaded = false; // Flag to prevent saving before loading is complete
     this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
@@ -629,6 +631,11 @@ class Drawtion {
             <path d="M3 3h18v18H3V3zm2 2v14h14V5H5z"/>
         </svg>
       </button>
+      <button id="drawtion-highlighter" title="Highlighter">
+        <svg viewBox="0 0 24 24">
+          <path d="M18.5 1.15c-.53 0-1.04.19-1.43.58l-5.81 5.82 7.19 7.19 5.82-5.81c.78-.78.78-2.05 0-2.83l-4.34-4.36c-.39-.39-.9-.59-1.43-.59zM10.3 8.5l-4.88 4.88c-.39.39-.39 1.02 0 1.41l.71.71-2.46 2.46L2 21.7l3.75-1.67 2.46-2.46.71.71c.39.39 1.02.39 1.41 0l4.88-4.88-5.91-5.9z"/>
+        </svg>
+      </button>
       <button id="drawtion-clear" title="Clear All Drawings">
         <svg viewBox="0 0 24 24">
           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
@@ -728,6 +735,7 @@ class Drawtion {
     const widthSlider = this.dropdown.querySelector('#drawtion-width');
     const paletteButtons = this.dropdown.querySelectorAll('.drawtion-palette-color');
     const rectangleButton = this.toolbar.querySelector('#drawtion-rectangle');
+    const highlighterButton = this.toolbar.querySelector('#drawtion-highlighter');
     const fillStyleInputs = this.dropdown.querySelectorAll('input[name="drawtion-fill-style"]');
 
     // Pen button toggle
@@ -991,6 +999,57 @@ class Drawtion {
       eraserButton.classList.remove('active');
       arrowButton.classList.remove('active');
       textButton.classList.remove('active');
+      highlighterButton.classList.remove('active');
+    });
+
+    // Highlighter button toggle
+    highlighterButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+
+      // Check permission before activating
+      if (this.pagePermission && !this.pagePermission.canDraw &&
+        (this.pagePermission.reason === 'Page limit reached' || this.pagePermission.reason === 'Page limit exceeded')) {
+        this.showUpgradePrompt(this.pagePermission);
+        return;
+      }
+
+      const rect = highlighterButton.getBoundingClientRect();
+      const dropdownWidth = this.dropdown.offsetWidth || 260;
+      let left = rect.left + window.scrollX;
+      if (left + dropdownWidth > window.innerWidth - 8) {
+        left = window.innerWidth - dropdownWidth - 8;
+      }
+      const willShow = this.dropdown.style.display === 'none' || !this.isHighlighterActive;
+      this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+      this.dropdown.style.left = `${left}px`;
+      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.isHighlighterActive = willShow;
+      this.isPenActive = false;
+      this.isArrowActive = false;
+      this.isEraserActive = false;
+      this.isTextActive = false;
+      this.isRectangleActive = false;
+      this.canvas.classList.toggle('active', willShow);
+      this.canvas.classList.remove('text-mode');
+      this.canvas.style.cursor = willShow ? 'crosshair' : 'default';
+      highlighterButton.classList.toggle('active', willShow);
+      penButton.classList.remove('active');
+      arrowButton.classList.remove('active');
+      eraserButton.classList.remove('active');
+      textButton.classList.remove('active');
+      rectangleButton.classList.remove('active');
+
+      // Show color section, show thickness
+      const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
+      if (colorSection) colorSection.style.display = 'block';
+      const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
+      if (thicknessSection) thicknessSection.style.display = 'flex';
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
+
+      // Update slider to highlighter width
+      widthSlider.value = this.currentHighlighterWidth;
+      this.ctx.lineWidth = this.currentHighlighterWidth;
     });
 
     // Fill Style Selection
@@ -1037,6 +1096,9 @@ class Drawtion {
         this.ctx.lineWidth = this.currentPenWidth;
       } else if (this.isEraserActive) {
         this.currentEraserWidth = newWidth;
+      } else if (this.isHighlighterActive) {
+        this.currentHighlighterWidth = newWidth;
+        this.ctx.lineWidth = this.currentHighlighterWidth;
       }
       this.saveSettings();
     });
@@ -1083,12 +1145,14 @@ class Drawtion {
       this.isEraserActive = false;
       this.isTextActive = false;
       this.isRectangleActive = false;
+      this.isHighlighterActive = false;
       this.canvas.classList.remove('active', 'text-mode');
       penButton.classList.remove('active');
       arrowButton.classList.remove('active');
       eraserButton.classList.remove('active');
       textButton.classList.remove('active');
       rectangleButton.classList.remove('active');
+      highlighterButton.classList.remove('active');
     });
 
     // Drawing and text events via Window Capture Firewall
@@ -1127,7 +1191,7 @@ class Drawtion {
       }
 
       // Handle drawing tools
-      if (!this.isPenActive && !this.isEraserActive && !this.isArrowActive && !this.isRectangleActive) return;
+      if (!this.isPenActive && !this.isEraserActive && !this.isArrowActive && !this.isRectangleActive && !this.isHighlighterActive) return;
 
       // FIREWALL: Stop this event from reaching Notion
       e.preventDefault();
@@ -1158,11 +1222,18 @@ class Drawtion {
       } else if (this.isArrowActive) {
         // Prepare preview snapshot
         this.snapshot = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+      } else if (this.isHighlighterActive) {
+        this.ctx.globalAlpha = 0.2;
+        this.ctx.lineWidth = this.currentHighlighterWidth;
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+        this.lastHighlighterX = coords.x;
+        this.lastHighlighterY = coords.y;
       }
     }, { capture: true });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive && !this.isArrowActive && !this.isRectangleActive)) return;
+      if (!this.isDrawing || (!this.isPenActive && !this.isEraserActive && !this.isArrowActive && !this.isRectangleActive && !this.isHighlighterActive)) return;
 
       // FIREWALL
       e.preventDefault();
@@ -1183,13 +1254,21 @@ class Drawtion {
         this.drawArrow(this.ctx, this.startX, this.startY, coords.x, coords.y);
       } else if (this.isRectangleActive) {
         this.updateRectanglePreview(coords.x, coords.y);
+      } else if (this.isHighlighterActive) {
+        // Draw individual segments to prevent opacity accumulation
+        this.ctx.beginPath();
+        this.ctx.moveTo(this.lastHighlighterX, this.lastHighlighterY);
+        this.ctx.lineTo(coords.x, coords.y);
+        this.ctx.stroke();
+        this.lastHighlighterX = coords.x;
+        this.lastHighlighterY = coords.y;
       }
     }, { capture: true });
 
     window.addEventListener('pointerup', (e) => {
       if (!this.isDrawing) return;
 
-      if (this.isPenActive || this.isEraserActive || this.isArrowActive || this.isRectangleActive) {
+      if (this.isPenActive || this.isEraserActive || this.isArrowActive || this.isRectangleActive || this.isHighlighterActive) {
         // FIREWALL
         e.preventDefault();
         e.stopPropagation();
@@ -1199,6 +1278,9 @@ class Drawtion {
         this.snapshot = null;
         if (this.isRectangleActive) {
           this.finalizeRectangle();
+        }
+        if (this.isHighlighterActive) {
+          this.ctx.globalAlpha = 1.0; // Reset alpha
         }
         this.saveDrawing();
       }
