@@ -1062,7 +1062,7 @@ class Drawtion {
     // Hide dropdown on outside click, do not deactivate pen/eraser
     //sample comment
     document.addEventListener('mousedown', (e) => {
-      if (!this.dropdown.contains(e.target) && !this.toolbar.contains(e.target)) {
+      if (this.dropdown && this.toolbar && !this.dropdown.contains(e.target) && !this.toolbar.contains(e.target)) {
         this.dropdown.style.display = 'none';
       }
     });
