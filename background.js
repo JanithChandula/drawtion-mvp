@@ -435,6 +435,11 @@ async function loadDrawingFromSupabase(pageUrl) {
             throw error;
         }
 
+        if (!data) {
+            // maybeSingle returns data = null if no records found
+            return { success: true, data: null };
+        }
+
         return { success: true, data: data.drawing_data, updated_at: data.updated_at };
     } catch (error) {
         console.error('Error loading drawing from Supabase:', error);
