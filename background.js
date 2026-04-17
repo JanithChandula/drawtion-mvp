@@ -64,6 +64,17 @@ async function migrateLegacySession() {
 // Run migration on startup
 migrateLegacySession();
 
+// Handle extension install/uninstall redirects
+chrome.runtime.onInstalled.addListener((details) => {
+    if (details.reason === 'install') {
+        // Open getting started page on fresh install
+        chrome.tabs.create({ url: 'https://jotlayer.com/blog/getting-started' });
+    }
+});
+
+// Set uninstall feedback URL
+chrome.runtime.setUninstallURL('https://jotlayer.com/uninstall-feedback');
+
 
 // Subscription constants
 const FREE_TIER_PAGE_LIMIT = 5;
