@@ -511,88 +511,104 @@ class Drawtion {
     this.log('[Drawtion] showRateUsBanner triggered.');
 
     if (this.hasShownRatePrompt) {
-      this.log('[Drawtion] Skipping Rate Us banner: Already shown');
+      this.log('[Drawtion] Skipping Rate Us banner: Already shown this session');
       return;
     }
 
-    this.supabaseHelper.getSubscriptionStatus().then(status => {
-      this.log('[Drawtion] Subscription status for Rate Us:', status);
+    // Check if user already dismissed the banner for this page count milestone
+    chrome.storage.local.get(['drawtion_rate_dismissed_at_count'], (result) => {
+      const dismissedAtCount = result.drawtion_rate_dismissed_at_count || 0;
 
-      const pageCount = status.data?.page_count;
+      this.supabaseHelper.getSubscriptionStatus().then(status => {
+        this.log('[Drawtion] Subscription status for Rate Us:', status);
 
-      if (status.success && pageCount > 0 && pageCount % 4 === 0) {
-        this.log(`[Drawtion] Page count ${pageCount} is multiple of 4. Showing Rate Us banner...`);
-        this.hasShownRatePrompt = true;
+        const pageCount = status.data?.page_count;
 
-        const banner = document.createElement('div');
-        banner.className = 'drawtion-rate-banner';
-        // Positioned lower than upsell banner (top: 20px) to avoid overlap
-        banner.style.cssText = `
-          position: fixed;
-          top: 70px;
-          right: 340px; 
-          z-index: 2147483647;
-          background: rgba(0, 0, 0, 0.85);
-          color: white;
-          padding: 8px 16px;
-          border-radius: 20px;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-          font-size: 13px;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-          backdrop-filter: blur(5px);
-          transition: opacity 0.3s ease;
-          pointer-events: auto;
-        `;
+        if (status.success && pageCount > 0 && pageCount % 4 === 0 && pageCount > dismissedAtCount) {
+          this.log(`[Drawtion] Page count ${pageCount} is multiple of 4 and > dismissed count ${dismissedAtCount}. Showing Rate Us banner...`);
+          this.hasShownRatePrompt = true;
 
-        banner.innerHTML = `
-          <span>Enjoying JotLayer? Please rate us!</span>
-          <button style="
-            background: #FFD700;
-            color: black;
-            border: none;
-            border-radius: 12px;
-            padding: 4px 10px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-          ">Rate Us</button>
-          <button class="drawtion-rate-close" style="
-            background: transparent;
-            border: none;
-            color: rgba(255,255,255,0.7);
-            cursor: pointer;
-            font-size: 16px;
-            padding: 0 4px;
-            line-height: 1;
-          ">×</button>
-        `;
+          // Remove any existing rate banner to prevent stacking
+          if (this.currentRateBanner && this.currentRateBanner.parentNode) {
+            this.currentRateBanner.remove();
+          }
+          // Also remove any orphaned rate banners in the DOM
+          document.querySelectorAll('.drawtion-rate-banner').forEach(el => el.remove());
 
-        // Rate action
-        const rateBtn = banner.querySelector('button');
-        rateBtn.addEventListener('click', () => {
-          // Generic store URL since specific ID isn't available in context
-          const storeUrl = 'https://chromewebstore.google.com/detail/jotlayer-draw-on-notion/jagldjpfejaiccobhdgofbjaemjkmpjo';
-          window.open(storeUrl, '_blank');
+          const banner = document.createElement('div');
+          banner.className = 'drawtion-rate-banner';
+          // Positioned lower than upsell banner (top: 20px) to avoid overlap
+          banner.style.cssText = `
+            position: fixed;
+            top: 70px;
+            right: 340px; 
+            z-index: 2147483647;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            backdrop-filter: blur(5px);
+            transition: opacity 0.3s ease;
+            pointer-events: auto;
+          `;
 
-          banner.style.opacity = '0';
-          setTimeout(() => banner.remove(), 300);
-        });
+          banner.innerHTML = `
+            <span>Enjoying JotLayer? Please rate us!</span>
+            <button style="
+              background: #FFD700;
+              color: black;
+              border: none;
+              border-radius: 12px;
+              padding: 4px 10px;
+              font-size: 12px;
+              font-weight: 600;
+              cursor: pointer;
+            ">Rate Us</button>
+            <button class="drawtion-rate-close" style="
+              background: transparent;
+              border: none;
+              color: rgba(255,255,255,0.7);
+              cursor: pointer;
+              font-size: 16px;
+              padding: 0 4px;
+              line-height: 1;
+            ">×</button>
+          `;
 
-        // Close action
-        const closeBtn = banner.querySelector('.drawtion-rate-close');
-        closeBtn.addEventListener('click', () => {
-          banner.style.opacity = '0';
-          setTimeout(() => banner.remove(), 300);
-        });
+          // Rate action
+          const rateBtn = banner.querySelector('button');
+          rateBtn.addEventListener('click', () => {
+            const storeUrl = 'https://chromewebstore.google.com/detail/jotlayer-draw-on-notion/jagldjpfejaiccobhdgofbjaemjkmpjo';
+            window.open(storeUrl, '_blank');
+            // Persist dismissal at this page count so it won't show again until next milestone
+            chrome.storage.local.set({ 'drawtion_rate_dismissed_at_count': pageCount });
+            banner.style.opacity = '0';
+            setTimeout(() => banner.remove(), 300);
+            this.currentRateBanner = null;
+          });
 
-        document.body.appendChild(banner);
-        this.currentRateBanner = banner;
-      } else {
-        this.log(`[Drawtion] Rate Us condition not met. PageCount: ${pageCount}`);
-      }
+          // Close action
+          const closeBtn = banner.querySelector('.drawtion-rate-close');
+          closeBtn.addEventListener('click', () => {
+            // Persist dismissal at this page count so it won't show again until next milestone
+            chrome.storage.local.set({ 'drawtion_rate_dismissed_at_count': pageCount });
+            banner.style.opacity = '0';
+            setTimeout(() => banner.remove(), 300);
+            this.currentRateBanner = null;
+          });
+
+          document.body.appendChild(banner);
+          this.currentRateBanner = banner;
+        } else {
+          this.log(`[Drawtion] Rate Us condition not met. PageCount: ${pageCount}, DismissedAt: ${dismissedAtCount}`);
+        }
+      });
     });
   }
 
@@ -1414,6 +1430,11 @@ class Drawtion {
     // User request implies "when user... draws... and stays idle". Usually per session is better but 
     // resetting here allows it to show once per page which is reasonable.
     this.hasShownIdlePrompt = false;
+    // Remove existing rate banner on page change to prevent stacking
+    if (this.currentRateBanner && this.currentRateBanner.parentNode) {
+      this.currentRateBanner.remove();
+      this.currentRateBanner = null;
+    }
     this.hasShownRatePrompt = false;
     clearTimeout(this.idleTimer);
 

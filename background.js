@@ -308,8 +308,9 @@ async function signInWithGoogle() {
 
         return { success: true, session: sessionData.session };
     } catch (error) {
-        console.error('Sign-in error:', error);
-        return { success: false, error: error.message };
+        const errorMessage = error?.message || (typeof error === 'string' ? error : JSON.stringify(error));
+        console.error('Sign-in error:', errorMessage, error);
+        return { success: false, error: errorMessage };
     }
 }
 

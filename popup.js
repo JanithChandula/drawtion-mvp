@@ -176,6 +176,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
 
+    // Rate Us button
+    const rateUsBtn = document.getElementById('rate-us-btn');
+    rateUsBtn.addEventListener('click', () => {
+        chrome.tabs.create({ url: 'https://chromewebstore.google.com/detail/jotlayer-draw-on-notion/jagldjpfejaiccobhdgofbjaemjkmpjo' });
+    });
+
     // Feedback handling
     const feedbackBtn = document.getElementById('feedback-btn');
     const feedbackModal = document.getElementById('feedback-modal');
