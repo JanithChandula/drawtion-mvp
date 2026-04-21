@@ -6,6 +6,7 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // Export for use in other files
 // Export for use in other files
 const DEBUG_MODE = true;
+const TEMPORARILY_FREE = true; // Toggle this to flip between pro and free mode
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SUPABASE_URL, SUPABASE_ANON_KEY, DEBUG_MODE };
+    module.exports = { SUPABASE_URL, SUPABASE_ANON_KEY, DEBUG_MODE, TEMPORARILY_FREE };
 }

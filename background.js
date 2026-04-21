@@ -1,6 +1,6 @@
 // Background script for Supabase authentication and extension management
 import { createClient } from '@supabase/supabase-js';
-import { DEBUG_MODE } from './config.js';
+import { DEBUG_MODE, TEMPORARILY_FREE } from './config.js';
 
 // Supabase configuration
 const SUPABASE_URL = 'https://ijfzpdawpunxgrgchogu.supabase.co';
@@ -92,21 +92,21 @@ async function fetchUserProfile(userId) {
         if (error) {
             // If profile doesn't exist, treat as free user
             if (error.code === 'PGRST116') {
-                return { is_pro: false, subscription_status: 'free' };
+                return { is_pro: TEMPORARILY_FREE || false, subscription_status: 'free' };
             }
             throw error;
         }
 
         // Check if subscription_status is 'pro' or 'lifetime' (both get unlimited pages)
         const status = data?.subscription_status || 'free';
-        const isPro = status === 'pro' || status === 'lifetime';
+        const isPro = TEMPORARILY_FREE || status === 'pro' || status === 'lifetime';
         return {
             is_pro: isPro,
             subscription_status: status
         };
     } catch (error) {
         console.error('Error fetching user profile:', error);
-        return { is_pro: false, subscription_status: 'free' };
+        return { is_pro: TEMPORARILY_FREE || false, subscription_status: 'free' };
     }
 }
 
