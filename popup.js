@@ -75,6 +75,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                     // Show upgrade button
                     upgradeBtn.style.display = 'flex';
                 }
+
+                if (typeof TEMPORARILY_FREE !== 'undefined' && TEMPORARILY_FREE) {
+                    subscriptionBadge.style.display = 'none';
+                    subscriptionSection.style.display = 'none';
+                } else {
+                    subscriptionBadge.style.display = '';
+                    subscriptionSection.style.display = '';
+                }
             }
         } catch (error) {
             console.error('Error fetching subscription status:', error);
