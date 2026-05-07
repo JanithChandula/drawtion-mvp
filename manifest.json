@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "1.0.3",
+  "version": "1.0.6",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "permissions": [
@@ -12,7 +12,7 @@
   "host_permissions": [
     "<all_urls>",
     "https://www.notion.so/*",
-    "https://ijfzpdawpunxgrgchogu.supabase.co/*"
+    "https://yolcsrlipcjqhxvjbakn.supabase.co/*"
   ],
   "background": {
     "service_worker": "background-bundle.js"
