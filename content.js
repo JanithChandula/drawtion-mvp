@@ -1841,21 +1841,19 @@ class Drawtion {
   }
 
   shareAsPdf() {
-    // Keep the canvas and annotations visible in print mode.
-    // Since canvas, text boxes, and rectangles are all position:absolute inside
-    // .notion-scroller, they print at their correct positions alongside content.
-    //
-    // Key fix: lock the scroller width to its current screen width. Without this,
-    // print mode changes the content area width (sidebar removed, page margins differ),
-    // causing text to reflow/wrap differently and shift vertically — which puts
-    // the drawings at the wrong positions relative to the content.
     const scrollerWidth = this.scrollContainer.clientWidth;
+
+    // Measure the scroller's actual computed padding-top. Notion adds internal
+    // padding that may be removed or changed by its own @media print rules.
+    const scrollerStyle = window.getComputedStyle(this.scrollContainer);
+    const scrollerPaddingTop = parseFloat(scrollerStyle.paddingTop) || 0;
+    this.log('PDF: scroller paddingTop =', scrollerPaddingTop, 'scrollerWidth =', scrollerWidth);
 
     const style = document.createElement('style');
     style.id = 'drawtion-print-style';
     style.textContent = `
       @media print {
-        /* Hide toolbar chrome only */
+        /* Hide toolbar chrome (fixed position, won't affect layout) */
         .drawtion-toolbar,
         .drawtion-dropdown,
         .drawtion-share-menu,
@@ -1864,10 +1862,7 @@ class Drawtion {
         .drawtion-rate-banner,
         #drawtion-print-overlay { display: none !important; }
 
-        /* Lock scroller width to match the screen layout so content doesn't
-           reflow in print mode. The browser's "fit to page" scaling will
-           shrink the output to fit the paper width if needed. Also ensure
-           the scroller is the positioning context for the absolute canvas. */
+        /* Freeze the scroller layout to exactly match the screen */
         .notion-scroller {
           position: relative !important;
           overflow: visible !important;
@@ -1875,14 +1870,16 @@ class Drawtion {
           min-width: ${scrollerWidth}px !important;
         }
 
-        /* Keep the drawing canvas visible and positioned correctly */
+        /* Keep the drawing canvas visible. Shift up by the scroller's
+           padding-top to compensate for Notion removing it in print. */
         .drawtion-canvas {
           display: block !important;
           position: absolute !important;
-          top: 0 !important;
+          top: -${scrollerPaddingTop}px !important;
           left: 0 !important;
           pointer-events: none !important;
           z-index: 2147483647 !important;
+          will-change: auto !important;
         }
 
         /* Keep text boxes and rectangles visible */
@@ -1890,6 +1887,7 @@ class Drawtion {
         .drawtion-rectangle-wrapper {
           display: block !important;
           pointer-events: none !important;
+          margin-top: -${scrollerPaddingTop}px !important;
         }
 
         /* Hide interactive controls on annotations */
@@ -1905,7 +1903,9 @@ class Drawtion {
         }
       }
     `;
-    document.head.appendChild(style);
+    // Append to documentElement (not head) so our rules come LAST
+    // and override Notion's own @media print rules.
+    document.documentElement.appendChild(style);
 
     const cleanup = () => { style.remove(); };
     window.addEventListener('afterprint', cleanup, { once: true });
