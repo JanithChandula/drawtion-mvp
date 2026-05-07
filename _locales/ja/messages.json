@@ -1,8 +1,8 @@
 {
     "extensionName": {
-        "message": "JotLayer - Notionで描画"
+        "message": "JotLayer - Notionで描画＆手書きメモ"
     },
     "extensionDescription": {
-        "message": "Notionページに直接描画、スケッチ、注釈を追加します。ワークスペースを瞬時にデジタルホワイトボードに変換します。"
+        "message": "インクがページと一緒にスクロールするNotionの描画ツール。あらゆるNotionページで手書き、注釈、スケッチができ、PDFやPNGとしてエクスポートできます。"
     }
 }

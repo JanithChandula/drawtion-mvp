@@ -1,8 +1,8 @@
 {
     "extensionName": {
-        "message": "JotLayer - Draw on Notion"
+        "message": "JotLayer - Draw on Notion & Handwrite Notes"
     },
     "extensionDescription": {
-        "message": "Draw, sketch, and annotate directly on your Notion pages. Transform your workspace into a digital whiteboard instantly."
+        "message": "The Notion drawing tool where ink scrolls with your page. Handwrite, annotate, and sketch on any Notion page — then export as PDF or PNG."
     }
 }

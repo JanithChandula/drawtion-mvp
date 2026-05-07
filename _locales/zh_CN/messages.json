@@ -1,8 +1,8 @@
 {
     "extensionName": {
-        "message": "JotLayer - 在 Notion 上绘图"
+        "message": "JotLayer - 在 Notion 上绘图和手写笔记"
     },
     "extensionDescription": {
-        "message": "直接在您的 Notion 页面上绘图、素描和注释。立即将您的工作区变成数字白板。"
+        "message": "墨迹随页面滚动的 Notion 绘图工具。在任何 Notion 页面上手写、注释和素描——然后导出为 PDF 或 PNG。"
     }
 }

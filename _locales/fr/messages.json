@@ -1,8 +1,8 @@
 {
     "extensionName": {
-        "message": "JotLayer - Dessiner sur Notion"
+        "message": "JotLayer - Dessiner sur Notion & Écrire des Notes à la Main"
     },
     "extensionDescription": {
-        "message": "Dessinez, esquissez et annotez directement sur vos pages Notion. Transformez instantanément votre espace de travail en tableau blanc numérique."
+        "message": "L'outil de dessin pour Notion où l'encre défile avec votre page. Écrivez à la main, annotez et dessinez sur n'importe quelle page Notion — puis exportez en PDF ou PNG."
     }
 }
