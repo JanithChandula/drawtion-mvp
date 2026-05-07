@@ -1,8 +1,8 @@
 {
     "extensionName": {
-        "message": "JotLayer - Zeichnen auf Notion"
+        "message": "JotLayer - Zeichnen auf Notion & Handschriftliche Notizen"
     },
     "extensionDescription": {
-        "message": "Zeichnen, skizzieren und kommentieren Sie direkt auf Ihren Notion-Seiten. Verwandeln Sie Ihren Arbeitsbereich sofort in ein digitales Whiteboard."
+        "message": "Das Notion-Zeichenwerkzeug, bei dem die Tinte mit Ihrer Seite scrollt. Schreiben Sie handschriftlich, kommentieren und skizzieren Sie auf jeder Notion-Seite — dann exportieren Sie als PDF oder PNG."
     }
 }
