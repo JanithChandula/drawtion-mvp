@@ -1927,20 +1927,41 @@ class Drawtion {
       return;
     }
 
-    // Hide our own toolbar chrome so it doesn't appear in the screenshot,
-    // but leave the canvas, text boxes, and rectangles visible so they're captured.
+    // Hide our own toolbar chrome AND Notion's sidebar/header so the screenshot
+    // shows only the content area with drawings.
     const hideStyle = document.createElement('style');
     hideStyle.id = 'drawtion-capture-hide';
     hideStyle.textContent = `
+      /* Hide extension toolbar chrome (fixed position, safe to remove) */
       .drawtion-toolbar,
       .drawtion-dropdown,
-      .drawtion-share-menu { visibility: hidden !important; }
+      .drawtion-share-menu { display: none !important; }
+
+      /* Hide Notion sidebar — use visibility:hidden (not display:none)
+         to preserve the layout so drawings don't shift */
+      .notion-sidebar-container,
+      .notion-sidebar { visibility: hidden !important; }
+
+      /* Hide Notion top bar / breadcrumb header */
+      .notion-topbar,
+      .notion-topbar-mobile { visibility: hidden !important; }
+
+      /* Hide Notion AI agents panel and help/intercom widgets */
+      .notion-ai-agents,
+      [class*="notion-agent"],
+      .notion-chat-button,
+      [data-testid="ai-chat"],
+      .intercom-lightweight-app,
+      #intercom-container,
+      .notion-help-button { visibility: hidden !important; }
     `;
     document.head.appendChild(hideStyle);
 
-    // Wait two animation frames so the browser paints the hidden state
-    // before captureVisibleTab reads the pixels.
+    // Wait for the browser to fully repaint with elements hidden.
+    // Two rAF frames + a small timeout ensures the compositor has
+    // flushed the hidden state before captureVisibleTab reads pixels.
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise(r => setTimeout(r, 150));
 
     let response;
     try {
