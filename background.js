@@ -562,6 +562,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    if (message.action === 'captureViewport') {
+        const tabId = sender.tab?.id;
+        const windowId = sender.tab?.windowId;
+        const respond = (result) => sendResponse(result);
+        const doCapture = () => {
+            chrome.tabs.captureVisibleTab(windowId, { format: 'png' }, (dataUrl) => {
+                if (chrome.runtime.lastError || !dataUrl) {
+                    respond({ success: false, error: chrome.runtime.lastError?.message || 'captureVisibleTab returned no data' });
+                } else {
+                    respond({ success: true, dataUrl });
+                }
+            });
+        };
+        // Ensure the requesting tab is the active one in its window (captureVisibleTab only
+        // captures the active tab), otherwise fall back to capturing whatever is active.
+        if (tabId) {
+            chrome.tabs.get(tabId, (tab) => {
+                if (chrome.runtime.lastError || !tab) {
+                    doCapture();
+                } else if (tab.active) {
+                    doCapture();
+                } else {
+                    respond({ success: false, error: 'Tab is not active' });
+                }
+            });
+        } else {
+            doCapture();
+        }
+        return true;
+    }
+
     if (message.action === 'toggleToolbar') {
         // Forward to content script
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -570,6 +601,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             }
         });
     }
+
 });
 
 // Listen for auth state changes

@@ -155,6 +155,7 @@ class Drawtion {
     this.createCanvas();
     this.createToolbar();
     this.createDropdown();
+    this.createShareMenu();
     this.loadSavedDrawing();
     this.setupEventListeners();
     this.observeUrlChanges();
@@ -657,6 +658,11 @@ class Drawtion {
           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
         </svg>
       </button>
+      <button id="drawtion-share" title="Share">
+        <svg viewBox="0 0 24 24">
+          <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>
+        </svg>
+      </button>
       <button id="drawtion-close" title="Close Toolbar">
         <svg viewBox="0 0 24 24">
           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
@@ -708,6 +714,34 @@ class Drawtion {
     document.body.appendChild(this.dropdown);
   }
 
+  createShareMenu() {
+    this.shareMenu = document.createElement('div');
+    this.shareMenu.className = 'drawtion-share-menu';
+    this.shareMenu.style.display = 'none';
+    this.shareMenu.style.zIndex = '100001';
+    this.shareMenu.innerHTML = `
+      <button class="drawtion-share-option" id="drawtion-share-pdf" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6zm2-5h8v2H8zm0-4h8v2H8z"/>
+        </svg>
+        <div class="drawtion-share-option-text">
+          <div class="drawtion-share-option-title">Export page as PDF</div>
+          <div class="drawtion-share-option-desc">Full page with your sketch</div>
+        </div>
+      </button>
+      <button class="drawtion-share-option" id="drawtion-share-image" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z"/>
+        </svg>
+        <div class="drawtion-share-option-text">
+          <div class="drawtion-share-option-title">Save viewport as image</div>
+          <div class="drawtion-share-option-desc">PNG of the visible sketch area</div>
+        </div>
+      </button>
+    `;
+    document.body.appendChild(this.shareMenu);
+  }
+
   setupToolbarDrag() {
     let isDragging = false;
     let currentX;
@@ -747,6 +781,7 @@ class Drawtion {
     const textButton = this.toolbar.querySelector('#drawtion-text');
     const clearButton = this.toolbar.querySelector('#drawtion-clear');
     const closeButton = this.toolbar.querySelector('#drawtion-close');
+    const shareButton = this.toolbar.querySelector('#drawtion-share');
     const colorPicker = this.dropdown.querySelector('#drawtion-color');
     const widthSlider = this.dropdown.querySelector('#drawtion-width');
     const paletteButtons = this.dropdown.querySelectorAll('.drawtion-palette-color');
@@ -1081,6 +1116,9 @@ class Drawtion {
       if (!this.dropdown.contains(e.target) && !this.toolbar.contains(e.target)) {
         this.dropdown.style.display = 'none';
       }
+      if (!this.shareMenu.contains(e.target) && !this.toolbar.contains(e.target)) {
+        this.shareMenu.style.display = 'none';
+      }
     });
 
     // Palette color selection
@@ -1169,6 +1207,30 @@ class Drawtion {
       textButton.classList.remove('active');
       rectangleButton.classList.remove('active');
       highlighterButton.classList.remove('active');
+    });
+
+    // Share menu (PDF / viewport image)
+    shareButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rect = shareButton.getBoundingClientRect();
+      const menuWidth = this.shareMenu.offsetWidth || 280;
+      let left = rect.right + window.scrollX - menuWidth;
+      if (left < 8) left = 8;
+      const willShow = this.shareMenu.style.display === 'none';
+      this.shareMenu.style.top = `${rect.bottom + 6 + window.scrollY}px`;
+      this.shareMenu.style.left = `${left}px`;
+      this.shareMenu.style.display = willShow ? 'flex' : 'none';
+    });
+
+    const sharePdfOption = this.shareMenu.querySelector('#drawtion-share-pdf');
+    const shareImageOption = this.shareMenu.querySelector('#drawtion-share-image');
+    sharePdfOption.addEventListener('click', () => {
+      this.shareMenu.style.display = 'none';
+      this.shareAsPdf();
+    });
+    shareImageOption.addEventListener('click', () => {
+      this.shareMenu.style.display = 'none';
+      this.shareAsImage();
     });
 
     // Drawing and text events via Window Capture Firewall
@@ -1776,6 +1838,137 @@ class Drawtion {
       body.scrollHeight, html.scrollHeight, body.offsetHeight, html.offsetHeight, html.clientHeight
     );
     return { width, height };
+  }
+
+  shareAsPdf() {
+    // Keep the canvas and annotations visible in print mode.
+    // Since canvas, text boxes, and rectangles are all position:absolute inside
+    // .notion-scroller, they print at their correct positions alongside content.
+    //
+    // Key fix: lock the scroller width to its current screen width. Without this,
+    // print mode changes the content area width (sidebar removed, page margins differ),
+    // causing text to reflow/wrap differently and shift vertically — which puts
+    // the drawings at the wrong positions relative to the content.
+    const scrollerWidth = this.scrollContainer.clientWidth;
+
+    const style = document.createElement('style');
+    style.id = 'drawtion-print-style';
+    style.textContent = `
+      @media print {
+        /* Hide toolbar chrome only */
+        .drawtion-toolbar,
+        .drawtion-dropdown,
+        .drawtion-share-menu,
+        .drawtion-upsell-banner,
+        .drawtion-welcome-banner,
+        .drawtion-rate-banner,
+        #drawtion-print-overlay { display: none !important; }
+
+        /* Lock scroller width to match the screen layout so content doesn't
+           reflow in print mode. The browser's "fit to page" scaling will
+           shrink the output to fit the paper width if needed. Also ensure
+           the scroller is the positioning context for the absolute canvas. */
+        .notion-scroller {
+          position: relative !important;
+          overflow: visible !important;
+          width: ${scrollerWidth}px !important;
+          min-width: ${scrollerWidth}px !important;
+        }
+
+        /* Keep the drawing canvas visible and positioned correctly */
+        .drawtion-canvas {
+          display: block !important;
+          position: absolute !important;
+          top: 0 !important;
+          left: 0 !important;
+          pointer-events: none !important;
+          z-index: 2147483647 !important;
+        }
+
+        /* Keep text boxes and rectangles visible */
+        .drawtion-textbox-wrapper,
+        .drawtion-rectangle-wrapper {
+          display: block !important;
+          pointer-events: none !important;
+        }
+
+        /* Hide interactive controls on annotations */
+        .drawtion-textbox-delete,
+        .drawtion-textbox-move,
+        .drawtion-resize-handle { display: none !important; }
+
+        /* Remove text box focus styling in print */
+        .drawtion-textbox {
+          border-color: transparent !important;
+          box-shadow: none !important;
+          background: transparent !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+
+    const cleanup = () => { style.remove(); };
+    window.addEventListener('afterprint', cleanup, { once: true });
+
+    try {
+      window.print();
+    } catch (e) {
+      this.warn('window.print() failed:', e);
+      cleanup();
+    }
+  }
+
+  async shareAsImage() {
+    // Early check: detect if extension context is invalidated (e.g. extension was
+    // reloaded while this page was open). In that case, chrome.runtime.sendMessage
+    // will fail and there's no way to capture the page content — user must refresh.
+    if (!chrome?.runtime?.id) {
+      alert('The extension was reloaded. Please refresh this page and try again.');
+      return;
+    }
+
+    // Hide our own toolbar chrome so it doesn't appear in the screenshot,
+    // but leave the canvas, text boxes, and rectangles visible so they're captured.
+    const hideStyle = document.createElement('style');
+    hideStyle.id = 'drawtion-capture-hide';
+    hideStyle.textContent = `
+      .drawtion-toolbar,
+      .drawtion-dropdown,
+      .drawtion-share-menu { visibility: hidden !important; }
+    `;
+    document.head.appendChild(hideStyle);
+
+    // Wait two animation frames so the browser paints the hidden state
+    // before captureVisibleTab reads the pixels.
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    let response;
+    try {
+      response = await chrome.runtime.sendMessage({ action: 'captureViewport' });
+    } catch (e) {
+      this.warn('captureViewport failed:', e);
+    } finally {
+      hideStyle.remove();
+    }
+
+    if (response && response.success && response.dataUrl) {
+      this._downloadPng(response.dataUrl);
+      return;
+    }
+
+    // captureVisibleTab failed for a reason other than context invalidation
+    alert('Could not capture the viewport. Please try again.');
+  }
+
+  /** Helper: trigger a PNG download from a dataURL. */
+  _downloadPng(dataUrl) {
+    const link = document.createElement('a');
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    link.href = dataUrl;
+    link.download = `drawtion-${ts}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   saveDrawing() {
