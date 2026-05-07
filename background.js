@@ -563,33 +563,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.action === 'captureViewport') {
-        const tabId = sender.tab?.id;
-        const windowId = sender.tab?.windowId;
-        const respond = (result) => sendResponse(result);
-        const doCapture = () => {
-            chrome.tabs.captureVisibleTab(windowId, { format: 'png' }, (dataUrl) => {
-                if (chrome.runtime.lastError || !dataUrl) {
-                    respond({ success: false, error: chrome.runtime.lastError?.message || 'captureVisibleTab returned no data' });
-                } else {
-                    respond({ success: true, dataUrl });
-                }
-            });
-        };
-        // Ensure the requesting tab is the active one in its window (captureVisibleTab only
-        // captures the active tab), otherwise fall back to capturing whatever is active.
-        if (tabId) {
-            chrome.tabs.get(tabId, (tab) => {
-                if (chrome.runtime.lastError || !tab) {
-                    doCapture();
-                } else if (tab.active) {
-                    doCapture();
-                } else {
-                    respond({ success: false, error: 'Tab is not active' });
-                }
-            });
-        } else {
-            doCapture();
-        }
+        // Use null = current window. The content script can only send this
+        // message from the active tab, so no need to verify tab.active.
+        chrome.tabs.captureVisibleTab(null, { format: 'png' }, (dataUrl) => {
+            if (chrome.runtime.lastError) {
+                if (DEBUG_MODE) console.warn('captureVisibleTab error:', chrome.runtime.lastError.message);
+                sendResponse({ success: false, error: chrome.runtime.lastError.message });
+            } else if (!dataUrl) {
+                sendResponse({ success: false, error: 'captureVisibleTab returned no data' });
+            } else {
+                sendResponse({ success: true, dataUrl });
+            }
+        });
         return true;
     }
 

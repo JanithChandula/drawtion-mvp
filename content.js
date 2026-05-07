@@ -1956,8 +1956,10 @@ class Drawtion {
       return;
     }
 
-    // captureVisibleTab failed for a reason other than context invalidation
-    alert('Could not capture the viewport. Please try again.');
+    // captureVisibleTab failed — show the actual error for debugging
+    const errorDetail = response?.error || 'Unknown error';
+    this.warn('Viewport capture failed:', errorDetail);
+    alert(`Could not capture the viewport: ${errorDetail}`);
   }
 
   /** Helper: trigger a PNG download from a dataURL. */
