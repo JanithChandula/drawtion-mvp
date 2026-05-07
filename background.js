@@ -562,6 +562,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    if (message.action === 'captureViewport') {
+        // Use null = current window. The content script can only send this
+        // message from the active tab, so no need to verify tab.active.
+        chrome.tabs.captureVisibleTab(null, { format: 'png' }, (dataUrl) => {
+            if (chrome.runtime.lastError) {
+                if (DEBUG_MODE) console.warn('captureVisibleTab error:', chrome.runtime.lastError.message);
+                sendResponse({ success: false, error: chrome.runtime.lastError.message });
+            } else if (!dataUrl) {
+                sendResponse({ success: false, error: 'captureVisibleTab returned no data' });
+            } else {
+                sendResponse({ success: true, dataUrl });
+            }
+        });
+        return true;
+    }
+
     if (message.action === 'toggleToolbar') {
         // Forward to content script
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -570,6 +586,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             }
         });
     }
+
 });
 
 // Listen for auth state changes

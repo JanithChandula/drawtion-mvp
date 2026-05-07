@@ -604,3 +604,71 @@ body.drawtion-drawing-mode .drawtion-textbox * {
   user-select: text !important;
   -webkit-user-select: text !important;
 }
+
+/* Share menu popup */
+.drawtion-share-menu {
+  position: absolute;
+  min-width: 280px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-radius: 16px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15),
+    0 4px 16px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  padding: 8px;
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  animation: dropdownSlideIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.drawtion-share-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: #1e293b;
+  font-family: inherit;
+  transition: background 0.15s ease;
+}
+
+.drawtion-share-option:hover {
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.drawtion-share-option:active {
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.drawtion-share-option svg {
+  flex-shrink: 0;
+  fill: #475569;
+}
+
+.drawtion-share-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drawtion-share-option-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.2;
+}
+
+.drawtion-share-option-desc {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.3;
+}
