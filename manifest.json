@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "permissions": [
@@ -12,6 +12,7 @@
   "host_permissions": [
     "<all_urls>",
     "https://www.notion.so/*",
+    "https://app.notion.com/*",
     "https://ijfzpdawpunxgrgchogu.supabase.co/*"
   ],
   "background": {
@@ -29,7 +30,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.notion.so/*"
+        "https://www.notion.so/*",
+        "https://app.notion.com/*"
       ],
       "js": [
         "config.js",
@@ -52,7 +54,8 @@
         "icon.png"
       ],
       "matches": [
-        "https://www.notion.so/*"
+        "https://www.notion.so/*",
+        "https://app.notion.com/*"
       ]
     }
   ]

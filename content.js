@@ -228,15 +228,10 @@ class Drawtion {
           overlay.remove();
           prompt.remove();
 
-          // Re-initialize the extension with authenticated state
-          this.loadSettings();
-          this.createCanvas();
-          this.createToolbar();
-          this.createDropdown();
-          this.loadSavedDrawing();
-          this.setupEventListeners();
-          this.observeUrlChanges();
-          this.setupMessageListener();
+          // Re-initialize the extension with authenticated state if not already done by SIGNED_IN event
+          if (!this.toolbar) {
+            this.init();
+          }
         } else {
           // Sign-in failed - show error
           loginBtn.disabled = false;
@@ -2476,6 +2471,22 @@ class Drawtion {
       if (message.action === 'SIGNED_OUT') {
         // User signed out - clean up UI and show login prompt
         this.handleSignOut();
+      }
+
+      if (message.action === 'SIGNED_IN') {
+        // User signed in (e.g., via popup) - hot-load the extension if not already initialized
+        if (!this.toolbar) {
+          if (this.loginOverlay) {
+            this.loginOverlay.remove();
+            this.loginOverlay = null;
+          }
+          if (this.loginPrompt) {
+            this.loginPrompt.remove();
+            this.loginPrompt = null;
+          }
+          // Re-run initialization cleanly
+          this.init();
+        }
       }
     });
   }

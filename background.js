@@ -602,5 +602,14 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 });
             });
         });
+    } else if (event === 'SIGNED_IN') {
+        // Notify all tabs that user signed in to hot-load the toolbar
+        chrome.tabs.query({}, (tabs) => {
+            tabs.forEach(tab => {
+                chrome.tabs.sendMessage(tab.id, { action: 'SIGNED_IN' }).catch(() => {
+                    // Ignore errors for tabs that don't have content script
+                });
+            });
+        });
     }
 });
