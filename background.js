@@ -1,10 +1,6 @@
 // Background script for Supabase authentication and extension management
 import { createClient } from '@supabase/supabase-js';
-import { DEBUG_MODE, TEMPORARILY_FREE } from './config.js';
-
-// Supabase configuration
-const SUPABASE_URL = 'https://yolcsrlipcjqhxvjbakn.supabase.co'; // e.g., 'https://xxxxx.supabase.co'
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvbGNzcmxpcGNqcWh4dmpiYWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg0NzQ1ODQsImV4cCI6MjA4NDA1MDU4NH0.2CfNGR-uT73wsxqOr_emDL72GCCtSzw3s3l_fbOOKUc';
+import { ENV, SUPABASE_URL, SUPABASE_ANON_KEY, DEBUG_MODE, TEMPORARILY_FREE } from './config.js';
 const storageAdapter = {
     getItem: (key) => {
         return new Promise((resolve) => {
