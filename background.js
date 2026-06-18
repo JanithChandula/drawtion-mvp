@@ -1,12 +1,6 @@
 // Background script for Supabase authentication and extension management
 import { createClient } from '@supabase/supabase-js';
-import { DEBUG_MODE, TEMPORARILY_FREE } from './config.js';
-
-// Supabase configuration
-const SUPABASE_URL = 'https://ijfzpdawpunxgrgchogu.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls';
-
-// Custom Storage Adapter for Chrome Extension (MV3 Service Worker compatible)
+import { ENV, SUPABASE_URL, SUPABASE_ANON_KEY, DEBUG_MODE, TEMPORARILY_FREE } from './config.js';
 const storageAdapter = {
     getItem: (key) => {
         return new Promise((resolve) => {

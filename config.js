@@ -1,12 +1,27 @@
 // Supabase Configuration
-// TODO: Replace these with your actual Supabase project credentials
-const SUPABASE_URL = 'https://ijfzpdawpunxgrgchogu.supabase.co'; // e.g., 'https://xxxxx.supabase.co'
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls';
+//
+// Switch between environments by changing ENV below.
+//   'dev'  -> development Supabase project
+//   'prod' -> production Supabase project
+const ENV = 'dev'; // 'dev' | 'prod'
 
-// Export for use in other files
-// Export for use in other files
+const SUPABASE_CONFIGS = {
+    dev: {
+        SUPABASE_URL: 'https://ijfzpdawpunxgrgchogu.supabase.co',
+        SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqZnpwZGF3cHVueGdyZ2Nob2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQ0NTYsImV4cCI6MjA4MjIyMDQ1Nn0.AE-lVMcH-eG_61rLX-3TjDeJfxSJ0dlsUINOlRM9uls',
+    },
+    prod: {
+        SUPABASE_URL: 'https://yolcsrlipcjqhxvjbakn.supabase.co',
+        SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvbGNzcmxpcGNqcWh4dmpiYWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg0NzQ1ODQsImV4cCI6MjA4NDA1MDU4NH0.2CfNGR-uT73wsxqOr_emDL72GCCtSzw3s3l_fbOOKUc',
+    },
+};
+
+const { SUPABASE_URL, SUPABASE_ANON_KEY } = SUPABASE_CONFIGS[ENV];
+
 const DEBUG_MODE = true;
 const TEMPORARILY_FREE = true; // Toggle this to flip between pro and free mode
+
+// Export for use in other files
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SUPABASE_URL, SUPABASE_ANON_KEY, DEBUG_MODE, TEMPORARILY_FREE };
+    module.exports = { ENV, SUPABASE_URL, SUPABASE_ANON_KEY, DEBUG_MODE, TEMPORARILY_FREE };
 }
