@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         subscriptionBadge.classList.remove('free', 'lifetime');
                         subscriptionBadge.classList.add('pro');
                     }
-                    usageText.textContent = 'Unlimited pages';
+                    usageText.textContent = 'Unlimited boards';
                     usageFill.style.width = '100%';
                     usageFill.classList.add('pro');
                     upgradeBtn.style.display = 'none';
@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     subscriptionBadge.textContent = 'Free';
                     subscriptionBadge.classList.remove('pro', 'lifetime');
                     subscriptionBadge.classList.add('free');
-                    usageText.textContent = `${page_count}/${page_limit} pages used`;
+                    usageText.textContent = `${page_count}/${page_limit} boards used`;
                     const percentage = Math.min((page_count / page_limit) * 100, 100);
                     usageFill.style.width = `${percentage}%`;
                     usageFill.classList.remove('pro');

@@ -104,11 +104,11 @@ async function fetchUserProfile(userId) {
     }
 }
 
-// Count unique pages user has drawn on
-async function countUserPages(userId) {
+// Count boards the user has created (used for free-tier limit)
+async function countUserBoards(userId) {
     try {
         const { count, error } = await supabaseClient
-            .from('drawings')
+            .from('boards')
             .select('*', { count: 'exact', head: true })
             .eq('user_id', userId);
 
@@ -116,7 +116,7 @@ async function countUserPages(userId) {
 
         return count || 0;
     } catch (error) {
-        console.error('Error counting user pages:', error);
+        console.error('Error counting user boards:', error);
         return 0;
     }
 }
@@ -131,10 +131,10 @@ async function refreshSubscriptionCache() {
 
         const userId = sessionData.session.user.id;
 
-        // Fetch profile and page count in parallel
+        // Fetch profile and board count in parallel
         const [profile, pageCount] = await Promise.all([
             fetchUserProfile(userId),
-            countUserPages(userId)
+            countUserBoards(userId)
         ]);
 
         const subscriptionData = {
@@ -182,69 +182,54 @@ async function getSubscriptionStatus() {
     }
 }
 
-// Check if user can draw on a specific page
-async function canDrawOnPage(pageUrl) {
+// Create a new board for the signed-in user and return its id + capability token.
+// The free-tier board limit is enforced here (server-side) before inserting.
+async function createBoard(pageUrl) {
     try {
-        const status = await getSubscriptionStatus();
-
-        if (!status.success) {
-            return { canDraw: false, reason: 'Not authenticated' };
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, reason: 'auth', error: 'Not authenticated' };
         }
 
-        // Pro users can always draw
-        if (status.data.is_pro) {
-            return { canDraw: true, reason: 'Pro user' };
-        }
+        const userId = sessionData.session.user.id;
 
-        // Free user - check if they're over the limit
-        // If over limit, block ALL pages (even existing ones)
-        if (status.data.page_count > FREE_TIER_PAGE_LIMIT) {
-            return {
-                canDraw: false,
-                reason: 'Page limit exceeded',
-                page_count: status.data.page_count,
-                page_limit: FREE_TIER_PAGE_LIMIT
-            };
-        }
-
-        // At limit (exactly 5) - only allow existing pages
-        if (status.data.page_count >= FREE_TIER_PAGE_LIMIT) {
-            const { data: sessionData } = await supabaseClient.auth.getSession();
-            if (!sessionData.session) {
-                return { canDraw: false, reason: 'Not authenticated' };
+        // Free-tier gate: re-check from the DB (not cache) before creating.
+        const profile = await fetchUserProfile(userId);
+        if (!profile.is_pro) {
+            const boardCount = await countUserBoards(userId);
+            if (boardCount >= FREE_TIER_PAGE_LIMIT) {
+                return {
+                    success: false,
+                    reason: 'limit',
+                    page_count: boardCount,
+                    page_limit: FREE_TIER_PAGE_LIMIT
+                };
             }
-
-            const userId = sessionData.session.user.id;
-
-            // Check if user already has a drawing on this page
-            // Use limit(1) to be safe against duplicates
-            const { data: existingData } = await supabaseClient
-                .from('drawings')
-                .select('id')
-                .eq('user_id', userId)
-                .eq('page_url', pageUrl)
-                .limit(1);
-
-            const existing = existingData && existingData.length > 0 ? existingData[0] : null;
-
-            if (existing) {
-                return { canDraw: true, reason: 'Existing page' };
-            }
-
-            // New page but at limit
-            return {
-                canDraw: false,
-                reason: 'Page limit reached',
-                page_count: status.data.page_count,
-                page_limit: FREE_TIER_PAGE_LIMIT
-            };
         }
 
-        // Under limit - allow
-        return { canDraw: true, reason: 'Under limit' };
+        // Capability token: two UUIDs concatenated (~256 bits of entropy).
+        const editToken = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '');
+
+        const { data, error } = await supabaseClient
+            .from('boards')
+            .insert({
+                user_id: userId,
+                page_url: pageUrl || null,
+                edit_token: editToken,
+                scene: {}
+            })
+            .select('id')
+            .single();
+
+        if (error) throw error;
+
+        // Board count changed; refresh the cached subscription status.
+        await refreshSubscriptionCache();
+
+        return { success: true, boardId: data.id, editToken };
     } catch (error) {
-        console.error('Error checking if user can draw:', error);
-        return { canDraw: true, reason: 'Error - allowing' }; // Fail open
+        console.error('Error creating board:', error);
+        return { success: false, reason: 'error', error: error.message };
     }
 }
 
@@ -335,144 +320,6 @@ async function getSession() {
     }
 }
 
-// Save drawing to Supabase
-async function saveDrawingToSupabase(pageUrl, drawingData) {
-    try {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { success: false, error: 'Not authenticated' };
-        }
-
-        const userId = sessionData.session.user.id;
-
-        // Check if drawing already exists for this page
-        // Use maybeSingle() to avoid errors if duplicates exist (though ideally they shouldn't)
-        // Or better yet, just select 'id' and limit(1) to be safe against duplicates
-        const { data: existingData, error: fetchError } = await supabaseClient
-            .from('drawings')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl)
-            .limit(1); // Get any existing match
-
-        const existing = existingData && existingData.length > 0 ? existingData[0] : null;
-
-        let isNewPage = false;
-
-        if (existing) {
-            // Update existing drawing - always allowed
-            const { error: updateError } = await supabaseClient
-                .from('drawings')
-                .update({
-                    drawing_data: drawingData,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', existing.id);
-
-            if (updateError) throw updateError;
-        } else {
-            // NEW PAGE - Server-side validation required!
-            // Check subscription status directly from database (not cache)
-            const profile = await fetchUserProfile(userId);
-
-            if (!profile.is_pro) {
-                // Free user - check page limit from database
-                const pageCount = await countUserPages(userId);
-
-                if (pageCount >= FREE_TIER_PAGE_LIMIT) {
-                    return {
-                        success: false,
-                        error: 'Page limit reached',
-                        page_count: pageCount,
-                        page_limit: FREE_TIER_PAGE_LIMIT
-                    };
-                }
-            }
-
-            // User is Pro OR under the limit - allow insert
-            const { error: insertError } = await supabaseClient
-                .from('drawings')
-                .insert({
-                    user_id: userId,
-                    page_url: pageUrl,
-                    drawing_data: drawingData
-                });
-
-            if (insertError) throw insertError;
-            isNewPage = true;
-        }
-
-        // Refresh subscription cache if this was a new page (updates page count)
-        if (isNewPage) {
-            await refreshSubscriptionCache();
-        }
-
-        return { success: true, isNewPage };
-    } catch (error) {
-        console.error('Error saving drawing to Supabase:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-// Load drawing from Supabase
-async function loadDrawingFromSupabase(pageUrl) {
-    try {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { success: false, error: 'Not authenticated' };
-        }
-
-        const userId = sessionData.session.user.id;
-
-        const { data, error } = await supabaseClient
-            .from('drawings')
-            .select('drawing_data, updated_at')
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl)
-            .order('updated_at', { ascending: false }) // Get the latest one
-            .limit(1)
-            .maybeSingle();
-
-        if (error) {
-            if (error.code === 'PGRST116') {
-                // No rows found
-                return { success: true, data: null };
-            }
-            throw error;
-        }
-
-        return { success: true, data: data.drawing_data, updated_at: data.updated_at };
-    } catch (error) {
-        console.error('Error loading drawing from Supabase:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-// Delete drawing from Supabase
-async function deleteDrawingFromSupabase(pageUrl) {
-    try {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { success: false, error: 'Not authenticated' };
-        }
-
-        const userId = sessionData.session.user.id;
-
-        const { error } = await supabaseClient
-            .from('drawings')
-            .delete()
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl);
-
-        if (error) throw error;
-
-        return { success: true };
-    } catch (error) {
-        console.error('Error deleting drawing from Supabase:', error);
-        return { success: false, error: error.message };
-    }
-}
-
 // Submit feedback to Supabase
 async function submitFeedback(rating, message) {
     try {
@@ -518,19 +365,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-    if (message.action === 'saveDrawing') {
-        saveDrawingToSupabase(message.pageUrl, message.drawingData).then(sendResponse);
-        return true;
-    }
-
-
-    if (message.action === 'loadDrawing') {
-        loadDrawingFromSupabase(message.pageUrl).then(sendResponse);
-        return true;
-    }
-
-    if (message.action === 'deleteDrawing') {
-        deleteDrawingFromSupabase(message.pageUrl).then(sendResponse);
+    if (message.action === 'createBoard') {
+        createBoard(message.pageUrl).then(sendResponse);
         return true;
     }
 
@@ -544,30 +380,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-    if (message.action === 'canDrawOnPage') {
-        canDrawOnPage(message.pageUrl).then(sendResponse);
-        return true;
-    }
-
     if (message.action === 'refreshSubscription') {
         refreshSubscriptionCache().then(data => {
             sendResponse({ success: !!data, data });
-        });
-        return true;
-    }
-
-    if (message.action === 'captureViewport') {
-        // Use null = current window. The content script can only send this
-        // message from the active tab, so no need to verify tab.active.
-        chrome.tabs.captureVisibleTab(null, { format: 'png' }, (dataUrl) => {
-            if (chrome.runtime.lastError) {
-                if (DEBUG_MODE) console.warn('captureVisibleTab error:', chrome.runtime.lastError.message);
-                sendResponse({ success: false, error: chrome.runtime.lastError.message });
-            } else if (!dataUrl) {
-                sendResponse({ success: false, error: 'captureVisibleTab returned no data' });
-            } else {
-                sendResponse({ success: true, dataUrl });
-            }
         });
         return true;
     }

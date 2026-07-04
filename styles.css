@@ -1,674 +1,79 @@
-/* Canvas styles */
-.drawtion-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  /* width and height are set dynamically by JS */
-  pointer-events: none;
-  z-index: 2147483647;
-  /* Max 32-bit signed integer */
-  cursor: default;
-  will-change: transform;
-  user-select: none;
-  -webkit-user-select: none;
+/* JotLayer on-page UI: a single floating button + toast notifications.
+   (Login/upgrade overlay styles live in login-prompt.css.) */
+
+.drawtion-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2147483646;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: #2383e2; /* Notion blue */
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
   touch-action: none;
 }
 
-.drawtion-canvas.active {
-  pointer-events: auto;
-  cursor: crosshair !important;
+.drawtion-fab:hover {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  background: #1a73d2;
 }
 
-.drawtion-canvas.text-mode {
-  cursor: text !important;
+.drawtion-fab:active {
+  transform: scale(0.96);
 }
 
-/* Text box wrapper - contains textbox and delete button */
-.drawtion-textbox-wrapper {
-  position: absolute;
-  /* Changed from fixed to flow with content */
-  z-index: 2147483647 !important;
-  will-change: transform;
-  pointer-events: auto !important;
-  /* Ensure interaction */
+.drawtion-fab--busy {
+  cursor: default;
+  opacity: 0.7;
 }
 
-/* Text box styles */
-.drawtion-textbox {
-  position: relative;
-  min-width: 100px;
-  min-height: 30px;
-  padding: 8px 12px;
-  background: transparent !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 2px solid transparent !important;
-  border-radius: 8px;
-  /* box-shadow removed to be fully transparent */
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
-  color: #1e293b;
-  /* Default, will be overridden by inline style */
-  outline: none;
-  cursor: text;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+.drawtion-fab--busy svg {
+  animation: drawtion-spin 0.8s linear infinite;
 }
 
-.drawtion-textbox:focus {
-  border-color: rgba(99, 102, 241, 0.6) !important;
-  background: rgba(255, 255, 255, 0.2) !important;
-  /* Subtle background on focus */
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
-}
-
-.drawtion-textbox:empty:before {
-  content: 'Type here...';
-  color: #94a3b8;
-}
-
-/* Text box delete button */
-.drawtion-textbox-delete {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #ef4444;
-  color: white;
-  border: 2px solid white;
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  transition: all 0.2s ease;
-  z-index: 1;
-}
-
-/* Text box move handle */
-.drawtion-textbox-move {
-  position: absolute;
-  top: -8px;
-  left: -8px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #3b82f6;
-  /* Blue for move */
-  color: white;
-  border: 2px solid white;
-  font-size: 12px;
-  line-height: 1;
-  cursor: grab;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  transition: all 0.2s ease;
-  z-index: 1;
-}
-
-.drawtion-textbox-move:active {
-  cursor: grabbing;
-  background: #2563eb;
-  transform: scale(1.1);
-}
-
-.drawtion-textbox-wrapper:hover .drawtion-textbox-delete,
-.drawtion-textbox-wrapper:hover .drawtion-textbox-move {
-  display: flex;
-}
-
-/* Rectangle Styles */
-.drawtion-rectangle-wrapper {
-  position: absolute;
-  z-index: 2147483646;
-  /* Just below text boxes */
-  will-change: transform, width, height;
-  pointer-events: auto !important;
-}
-
-.drawtion-rectangle {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  box-sizing: border-box;
-  /* Includes border in width/height */
-}
-
-/* Resize Handles */
-.drawtion-resize-handle {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  background: white;
-  border: 2px solid #3b82f6;
-  border-radius: 50%;
-  z-index: 2;
-  display: none;
-  /* Hidden by default */
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.drawtion-rectangle-wrapper:hover .drawtion-resize-handle,
-.drawtion-rectangle-wrapper.resizing .drawtion-resize-handle,
-.drawtion-rectangle-wrapper:hover .drawtion-textbox-delete,
-.drawtion-rectangle-wrapper:hover .drawtion-textbox-move {
-  display: flex !important;
-}
-
-.drawtion-handle-nw {
-  top: -6px;
-  left: -6px;
-  cursor: nw-resize;
-}
-
-.drawtion-handle-ne {
-  top: -6px;
-  right: -6px;
-  cursor: ne-resize;
-}
-
-.drawtion-handle-sw {
-  bottom: -6px;
-  left: -6px;
-  cursor: sw-resize;
-}
-
-.drawtion-handle-se {
-  bottom: -6px;
-  right: -6px;
-  cursor: se-resize;
-}
-
-/* Fill Style Radio Buttons */
-.drawtion-fill-style-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.drawtion-fill-style-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-.drawtion-fill-options {
-  display: flex;
-  gap: 12px;
-}
-
-.drawtion-fill-option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #334155;
-  cursor: pointer;
-}
-
-.drawtion-fill-option input[type="radio"] {
-  accent-color: #6366f1;
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
-.drawtion-textbox-delete:hover {
-  background: #dc2626;
-  transform: scale(1.1);
-}
-
-/* Toolbar with glassmorphism and modern styling */
-.drawtion-toolbar {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  padding: 6px;
-  display: flex;
-  gap: 4px;
-  z-index: 10000;
-  cursor: move;
-  user-select: none;
-  align-items: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-toolbar:hover {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15),
-    0 4px 12px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transform: translateY(-1px);
-}
-
-/* Toolbar buttons with smooth animations */
-.drawtion-toolbar button {
-  background: rgba(248, 250, 252, 0.6);
-  border: none;
-  padding: 5px;
-  cursor: pointer;
-  border-radius: 6px;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-}
-
-.drawtion-toolbar button::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 50%;
-  background: rgba(99, 102, 241, 0.15);
-  transform: translate(-50%, -50%);
-  transition: width 0.4s, height 0.4s;
-}
-
-.drawtion-toolbar button:hover::before {
-  width: 100%;
-  height: 100%;
-}
-
-/* Close button - circular red badge style */
-#drawtion-close {
-  padding: 5px !important;
-  background: #ef4444 !important;
-  border: 2px solid white !important;
-  border-radius: 50% !important;
-  width: 19px !important;
-  height: 19px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4) !important;
-}
-
-#drawtion-close svg {
-  width: 10px;
-  height: 10px;
-  fill: white;
-}
-
-#drawtion-close:hover {
-  background: #dc2626 !important;
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.6) !important;
-}
-
-#drawtion-close:hover svg {
-  fill: white;
-}
-
-.drawtion-toolbar button:hover {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
-  transform: translateY(-2px) scale(1.05);
-}
-
-.drawtion-toolbar button:active {
-  transform: translateY(0) scale(0.98);
-}
-
-.drawtion-toolbar button.active {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4),
-    0 2px 8px rgba(118, 75, 162, 0.3);
-}
-
-.drawtion-toolbar button.active svg {
-  fill: #ffffff;
-}
-
-.drawtion-toolbar button svg {
-  width: 13px;
-  height: 13px;
-  fill: #334155;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  z-index: 1;
-}
-
-.drawtion-toolbar button:hover svg {
-  fill: #6366f1;
-  filter: drop-shadow(0 2px 4px rgba(99, 102, 241, 0.3));
-}
-
-/* Dropdown with premium styling */
-.drawtion-dropdown {
-  position: absolute;
-  min-width: 260px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-radius: 20px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15),
-    0 4px 16px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  padding: 20px;
-  z-index: 10001;
-  display: none;
-  flex-direction: column;
-  gap: 18px;
-  animation: dropdownSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@keyframes dropdownSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.95);
-  }
-
+@keyframes drawtion-spin {
   to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: rotate(360deg);
   }
 }
 
-.drawtion-dropdown-section {
-  margin-bottom: 6px;
-}
-
-.drawtion-dropdown-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 12px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-/* Color palette with vibrant animations */
-.drawtion-palette {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.drawtion-palette-color {
-  width: 32px;
-  height: 32px;
+.drawtion-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translate(-50%, 12px);
+  z-index: 2147483647;
+  max-width: 420px;
+  padding: 12px 18px;
   border-radius: 10px;
-  border: 3px solid transparent;
-  outline: none;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12),
-    inset 0 1px 2px rgba(255, 255, 255, 0.3);
-  position: relative;
-}
-
-.drawtion-palette-color::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  opacity: 0;
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: -1;
-}
-
-.drawtion-palette-color:hover {
-  transform: translateY(-3px) scale(1.1);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4);
-}
-
-.drawtion-palette-color.selected {
-  border: 3px solid #6366f1;
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2),
-    0 6px 20px rgba(99, 102, 241, 0.3),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4);
-  transform: scale(1.15);
-}
-
-.drawtion-palette-color.selected::after {
-  opacity: 1;
-}
-
-/* Custom color picker with modern styling */
-.drawtion-color-picker {
-  width: 100%;
-  height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 12px;
-  cursor: pointer;
-  background: none;
-  margin-top: 4px;
-  margin-bottom: 4px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-color-picker:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
-}
-
-.drawtion-color-picker::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.drawtion-color-picker::-webkit-color-swatch {
-  border: 3px solid rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
-  padding: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.3);
-}
-
-.drawtion-color-picker::-moz-color-swatch {
-  border: 3px solid rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.3);
-}
-
-/* Thickness section with refined styling */
-.drawtion-thickness-section {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 110px;
-  margin: 4px 0;
-}
-
-.drawtion-thickness-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 10px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-/* Slider with vibrant gradient track */
-.drawtion-width-slider {
-  width: 100%;
-  height: 6px;
-  appearance: none;
-  -webkit-appearance: none;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-  border-radius: 10px;
-  outline: none;
-  margin: 8px 0;
-  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25),
-    inset 0 1px 3px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-width-slider:hover {
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35),
-    inset 0 1px 3px rgba(0, 0, 0, 0.15);
-}
-
-.drawtion-width-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  border-radius: 50%;
-  cursor: grab;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2),
-    0 1px 4px rgba(0, 0, 0, 0.15),
-    inset 0 1px 2px rgba(255, 255, 255, 0.8);
-  border: 3px solid #6366f1;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-width-slider::-webkit-slider-thumb:hover {
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4),
-    0 2px 8px rgba(0, 0, 0, 0.2),
-    inset 0 1px 2px rgba(255, 255, 255, 0.9);
-  transform: scale(1.15);
-}
-
-.drawtion-width-slider::-webkit-slider-thumb:active {
-  cursor: grabbing;
-  transform: scale(1.05);
-}
-
-.drawtion-width-slider::-moz-range-thumb {
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  border-radius: 50%;
-  cursor: grab;
-  border: 3px solid #6366f1;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2),
-    0 1px 4px rgba(0, 0, 0, 0.15),
-    inset 0 1px 2px rgba(255, 255, 255, 0.8);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-width-slider::-moz-range-thumb:hover {
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4),
-    0 2px 8px rgba(0, 0, 0, 0.2),
-    inset 0 1px 2px rgba(255, 255, 255, 0.9);
-  transform: scale(1.15);
-}
-
-.drawtion-width-slider::-moz-range-thumb:active {
-  cursor: grabbing;
-  transform: scale(1.05);
-}
-
-.drawtion-thickness-labels {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #64748b;
-  margin-top: 6px;
-  padding: 0 4px;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-/* Global selection disabling when drawing is active */
-body.drawtion-drawing-mode * {
-  user-select: none !important;
-  -webkit-user-select: none !important;
-}
-
-/* Allow text box interaction even in drawing mode */
-body.drawtion-drawing-mode .drawtion-textbox,
-body.drawtion-drawing-mode .drawtion-textbox * {
-  user-select: text !important;
-  -webkit-user-select: text !important;
-}
-
-/* Share menu popup */
-.drawtion-share-menu {
-  position: absolute;
-  min-width: 280px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-radius: 16px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15),
-    0 4px 16px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  padding: 8px;
-  display: none;
-  flex-direction: column;
-  gap: 4px;
-  animation: dropdownSlideIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-share-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  background: transparent;
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-  text-align: left;
-  color: #1e293b;
-  font-family: inherit;
-  transition: background 0.15s ease;
-}
-
-.drawtion-share-option:hover {
-  background: rgba(99, 102, 241, 0.08);
-}
-
-.drawtion-share-option:active {
-  background: rgba(99, 102, 241, 0.14);
-}
-
-.drawtion-share-option svg {
-  flex-shrink: 0;
-  fill: #475569;
-}
-
-.drawtion-share-option-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.drawtion-share-option-title {
+  background: #1f2329;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 13px;
-  font-weight: 600;
-  color: #1e293b;
-  line-height: 1.2;
+  line-height: 1.4;
+  white-space: pre-line;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.drawtion-share-option-desc {
-  font-size: 11px;
-  color: #64748b;
-  line-height: 1.3;
+.drawtion-toast--show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.drawtion-toast--error {
+  background: #b3261e;
 }
