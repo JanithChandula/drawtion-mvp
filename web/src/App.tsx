@@ -63,8 +63,11 @@ export default function App() {
   }, [id, token]);
 
   const persist = useCallback(
-    (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+    (elements: readonly ExcalidrawElement[], appState: AppState) => {
       if (!id || !token) return;
+      // Always pull the latest files from the API — image data loads
+      // asynchronously and may not be in the onChange files parameter yet.
+      const files = apiRef.current?.getFiles() ?? {};
       const sceneJson = serializeAsJSON(elements, appState, files, "local");
       setStatus("saving");
       fetch(`${EDGE_BASE}/board`, {
@@ -78,31 +81,32 @@ export default function App() {
     [id, token]
   );
 
-  // Build a lightweight fingerprint of elements to detect real content changes.
+  // Build a lightweight fingerprint of elements + files to detect real content changes.
   // Avoids saving on cursor/selection/scroll-only appState changes.
-  const elementsHash = useCallback((elements: readonly ExcalidrawElement[]) => {
+  const contentHash = useCallback((elements: readonly ExcalidrawElement[], files: BinaryFiles) => {
     const active = elements.filter((e) => !e.isDeleted);
-    if (active.length === 0) return "empty";
+    if (active.length === 0 && Object.keys(files).length === 0) return "empty";
     // version increments on every mutation to an element
     const versions = active.reduce((sum, e) => sum + (e.version ?? 0), 0);
-    return `${active.length}:${versions}`;
+    const fileCount = Object.keys(files).length;
+    return `${active.length}:${versions}:${fileCount}`;
   }, []);
 
   const onChange = useCallback(
     (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
       if (status === "readonly") return;
 
-      const hash = elementsHash(elements);
-      // Skip if elements haven't actually changed (cursor/selection/scroll noise)
+      const hash = contentHash(elements, files);
+      // Skip if neither elements nor files have changed (cursor/selection/scroll noise)
       if (hash === lastSavedHash.current || hash === "empty") return;
 
       window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
         lastSavedHash.current = hash;
-        persist(elements, appState, files);
+        persist(elements, appState);
       }, SAVE_DEBOUNCE_MS);
     },
-    [persist, status, elementsHash]
+    [persist, status, contentHash]
   );
 
   if (!initialData) return null;

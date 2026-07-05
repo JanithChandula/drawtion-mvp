@@ -20,7 +20,7 @@ const ALLOWED_ORIGINS = (Deno.env.get("EMBED_APP_ORIGIN") ?? "")
   .filter(Boolean);
 
 // Excalidraw scenes are small JSON, but guard against abuse.
-const MAX_SCENE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_SCENE_BYTES = 20 * 1024 * 1024; // 20 MB (images are base64-encoded inline)
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
