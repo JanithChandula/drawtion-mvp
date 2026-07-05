@@ -8,7 +8,7 @@ import type {
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/types/element/types";
 
 const EDGE_BASE = import.meta.env.VITE_EDGE_BASE as string; // e.g. https://<ref>.supabase.co/functions/v1
-const SAVE_DEBOUNCE_MS = 800;
+const SAVE_DEBOUNCE_MS = 3000;
 
 type Status = "loading" | "ready" | "saving" | "saved" | "error" | "readonly";
 
@@ -32,6 +32,7 @@ export default function App() {
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const { id, token } = useRef(parseLocation()).current;
   const saveTimer = useRef<number | undefined>(undefined);
+  const lastSavedHash = useRef<string>("");
 
   // Load the board scene once.
   useEffect(() => {
@@ -77,13 +78,31 @@ export default function App() {
     [id, token]
   );
 
+  // Build a lightweight fingerprint of elements to detect real content changes.
+  // Avoids saving on cursor/selection/scroll-only appState changes.
+  const elementsHash = useCallback((elements: readonly ExcalidrawElement[]) => {
+    const active = elements.filter((e) => !e.isDeleted);
+    if (active.length === 0) return "empty";
+    // version increments on every mutation to an element
+    const versions = active.reduce((sum, e) => sum + (e.version ?? 0), 0);
+    return `${active.length}:${versions}`;
+  }, []);
+
   const onChange = useCallback(
     (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
       if (status === "readonly") return;
+
+      const hash = elementsHash(elements);
+      // Skip if elements haven't actually changed (cursor/selection/scroll noise)
+      if (hash === lastSavedHash.current || hash === "empty") return;
+
       window.clearTimeout(saveTimer.current);
-      saveTimer.current = window.setTimeout(() => persist(elements, appState, files), SAVE_DEBOUNCE_MS);
+      saveTimer.current = window.setTimeout(() => {
+        lastSavedHash.current = hash;
+        persist(elements, appState, files);
+      }, SAVE_DEBOUNCE_MS);
     },
-    [persist, status]
+    [persist, status, elementsHash]
   );
 
   if (!initialData) return null;
