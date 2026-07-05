@@ -16,7 +16,7 @@ const SUPABASE_CONFIGS = {
         SUPABASE_URL: 'https://yolcsrlipcjqhxvjbakn.supabase.co',
         SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvbGNzcmxpcGNqcWh4dmpiYWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg0NzQ1ODQsImV4cCI6MjA4NDA1MDU4NH0.2CfNGR-uT73wsxqOr_emDL72GCCtSzw3s3l_fbOOKUc',
         // Base URL of the hosted Excalidraw board app (no trailing slash).
-        EMBED_APP_URL: 'https://drawtion-9zi1pgthr-jotlayer.vercel.app',
+        EMBED_APP_URL: 'https://board.jotlayer.com',
     },
 };
 
