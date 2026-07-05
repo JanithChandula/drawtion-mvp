@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
+import { Excalidraw } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawImperativeAPI,
   AppState,
@@ -62,48 +62,67 @@ export default function App() {
     })();
   }, [id, token]);
 
-  const persist = useCallback(
-    (elements: readonly ExcalidrawElement[], appState: AppState) => {
-      if (!id || !token) return;
-      // Always pull the latest files from the API — image data loads
-      // asynchronously and may not be in the onChange files parameter yet.
-      const files = apiRef.current?.getFiles() ?? {};
-      const sceneJson = serializeAsJSON(elements, appState, files, "local");
-      setStatus("saving");
-      fetch(`${EDGE_BASE}/board`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, k: token, scene: JSON.parse(sceneJson) }),
-      })
-        .then((res) => setStatus(res.ok ? "saved" : "error"))
-        .catch(() => setStatus("error"));
-    },
-    [id, token]
-  );
+  // Save the current scene to the backend. Pulls all data from the Excalidraw
+  // API ref at call time so we always get the latest state (including files
+  // that may have loaded asynchronously after an image was added).
+  const persist = useCallback(() => {
+    if (!id || !token || !apiRef.current) return;
 
-  // Build a lightweight fingerprint of elements + files to detect real content changes.
-  // Avoids saving on cursor/selection/scroll-only appState changes.
+    const api = apiRef.current;
+    const elements = api.getSceneElements();
+    const appState = api.getAppState();
+    const files = api.getFiles();
+
+    // Build the scene object directly — serializeAsJSON can drop files
+    // in some Excalidraw versions.
+    const scene = {
+      elements: elements.map((el) => ({ ...el })),
+      appState: {
+        viewBackgroundColor: appState.viewBackgroundColor,
+        gridSize: appState.gridSize,
+        gridStep: appState.gridStep,
+        gridModeEnabled: appState.gridModeEnabled,
+      },
+      files: files,
+    };
+
+    setStatus("saving");
+    fetch(`${EDGE_BASE}/board`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, k: token, scene }),
+    })
+      .then((res) => {
+        if (!res.ok) console.error("[JotLayer] Save failed:", res.status);
+        setStatus(res.ok ? "saved" : "error");
+      })
+      .catch((err) => {
+        console.error("[JotLayer] Save error:", err);
+        setStatus("error");
+      });
+  }, [id, token]);
+
+  // Lightweight fingerprint: element count + total versions + file IDs.
+  // Skips cursor/selection/scroll-only appState noise.
   const contentHash = useCallback((elements: readonly ExcalidrawElement[], files: BinaryFiles) => {
     const active = elements.filter((e) => !e.isDeleted);
     if (active.length === 0 && Object.keys(files).length === 0) return "empty";
-    // version increments on every mutation to an element
     const versions = active.reduce((sum, e) => sum + (e.version ?? 0), 0);
-    const fileCount = Object.keys(files).length;
-    return `${active.length}:${versions}:${fileCount}`;
+    const fileKeys = Object.keys(files).sort().join(",");
+    return `${active.length}:${versions}:${fileKeys}`;
   }, []);
 
   const onChange = useCallback(
-    (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+    (elements: readonly ExcalidrawElement[], _appState: AppState, files: BinaryFiles) => {
       if (status === "readonly") return;
 
       const hash = contentHash(elements, files);
-      // Skip if neither elements nor files have changed (cursor/selection/scroll noise)
       if (hash === lastSavedHash.current || hash === "empty") return;
 
       window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
         lastSavedHash.current = hash;
-        persist(elements, appState);
+        persist();
       }, SAVE_DEBOUNCE_MS);
     },
     [persist, status, contentHash]
