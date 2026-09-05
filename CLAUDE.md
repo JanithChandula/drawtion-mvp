@@ -66,4 +66,5 @@ The two surfaces share **one** quota: `countUserUsage()` in `background.js` is `
 - Debug logs gated by `DEBUG_MODE` (from `config.js`). Use `this.log(...)` / `this.warn(...)` inside the `Drawtion` class rather than `console.log` directly.
 - i18n strings live in `_locales/<lang>/messages.json` and are referenced via `__MSG_extensionName__` / `__MSG_extensionDescription__` in `manifest.json`.
 - CSS is split by surface: `styles.css` (toolbar, canvas, text boxes, rectangles, share menu, toasts), `login-prompt.css` (login/upgrade overlay), `popup.css` (extension popup). The `web/` app is styled separately.
+- The toolbar, dropdown and share menu follow Excalidraw's "island" styling (white card, 10px radius, soft shadow, 36px ghost buttons, `#e3e2fe`/`#5b57d1` for the selected tool) so the on-page tools match the embedded editor. Tokens are `--dt-*` custom properties declared on those three elements; toolbar icons are 20px stroked line art (`fill: none; stroke: currentColor`), not filled paths.
 - The `web/` app has its own `package.json`/build (`cd web && npm run build`) and is independent of the extension's esbuild step.

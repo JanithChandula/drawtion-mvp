@@ -626,54 +626,71 @@ class Drawtion {
     this.toolbar.innerHTML = `
       <button id="drawtion-pen" title="Pen Settings">
         <svg viewBox="0 0 24 24">
-          <path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25z"/>
+          <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/>
+          <path d="M13.5 6.5l4 4"/>
         </svg>
       </button>
       <button id="drawtion-arrow" title="Arrow Tool">
         <svg viewBox="0 0 24 24">
-          <path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4z"/>
+          <path d="M4 12h15"/>
+          <path d="M13 6l6 6-6 6"/>
         </svg>
       </button>
       <button id="drawtion-eraser" title="Eraser">
         <svg viewBox="0 0 24 24">
-          <path d="M16.24 11.51l-4.75-4.75 2.12-2.12c.78-.78 2.05-.78 2.83 0l1.92 1.92c.78.78.78 2.05 0 2.83l-2.12 2.12zm-1.41 1.41l-8.09 8.09c-.39.39-1.02.39-1.41 0l-1.09-1.09c-.39-.39-.39-1.02 0-1.41l8.09-8.09 2.5 2.5zm6.19-7.61c1.17 1.17 1.17 3.07 0 4.24l-9.19 9.19c-.39.39-1.02.39-1.41 0l-3.18-3.18c-.39-.39-.39-1.02 0-1.41l9.19-9.19c1.17-1.17 3.07-1.17 4.24 0z"/>
+          <path d="M19 20H8.5l-4.21-4.3a1 1 0 0 1 0-1.41l10-10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41L11.5 20"/>
+          <path d="M18 13.3l-6.3-6.3"/>
         </svg>
       </button>
       <button id="drawtion-text" title="Text Tool">
         <svg viewBox="0 0 24 24">
-          <path d="M5 4v3h5.5v12h3V7H19V4z"/>
+          <path d="M5 7V5h14v2"/>
+          <path d="M12 5v14"/>
+          <path d="M9 19h6"/>
         </svg>
       </button>
       <button id="drawtion-rectangle" title="Rectangle Tool">
         <svg viewBox="0 0 24 24">
-            <path d="M3 3h18v18H3V3zm2 2v14h14V5H5z"/>
+          <rect x="4" y="6" width="16" height="12" rx="2"/>
         </svg>
       </button>
       <button id="drawtion-highlighter" title="Highlighter">
         <svg viewBox="0 0 24 24">
-          <path d="M18.5 1.15c-.53 0-1.04.19-1.43.58l-5.81 5.82 7.19 7.19 5.82-5.81c.78-.78.78-2.05 0-2.83l-4.34-4.36c-.39-.39-.9-.59-1.43-.59zM10.3 8.5l-4.88 4.88c-.39.39-.39 1.02 0 1.41l.71.71-2.46 2.46L2 21.7l3.75-1.67 2.46-2.46.71.71c.39.39 1.02.39 1.41 0l4.88-4.88-5.91-5.9z"/>
+          <path d="M15.8 3.2l5 5-6.6 6.6-5-5z"/>
+          <path d="M9.2 9.8L5.8 13.2V17h3.8l3.4-3.4"/>
+          <path d="M4 21h16" stroke-width="2.4"/>
         </svg>
       </button>
+      <div class="drawtion-toolbar-sep"></div>
       <button id="drawtion-board" title="Insert a drawing board into the page">
         <svg viewBox="0 0 24 24">
-          <rect x="2" y="3" width="20" height="18" rx="3"/>
-          <path d="M5.5 15c2-3.5 3.5 1 5.5-2.5s3.5 1 5.5-2.5" fill="none" stroke="#fff"
-                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
-      <button id="drawtion-clear" title="Clear All Drawings">
-        <svg viewBox="0 0 24 24">
-          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+          <path d="M7 14.5c1.6-2.8 2.7.9 4.3-1.9s2.7.9 4.3-1.9"/>
         </svg>
       </button>
       <button id="drawtion-share" title="Share">
         <svg viewBox="0 0 24 24">
-          <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>
+          <circle cx="6" cy="12" r="2.5"/>
+          <circle cx="18" cy="6" r="2.5"/>
+          <circle cx="18" cy="18" r="2.5"/>
+          <path d="M8.3 10.8l7.4-3.6"/>
+          <path d="M8.3 13.2l7.4 3.6"/>
         </svg>
       </button>
+      <button id="drawtion-clear" title="Clear All Drawings">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h16"/>
+          <path d="M10 11v6"/>
+          <path d="M14 11v6"/>
+          <path d="M5.5 7l.9 12a2 2 0 0 0 2 1.9h7.2a2 2 0 0 0 2-1.9l.9-12"/>
+          <path d="M9 7V4.6a.6.6 0 0 1 .6-.6h4.8a.6.6 0 0 1 .6.6V7"/>
+        </svg>
+      </button>
+      <div class="drawtion-toolbar-sep"></div>
       <button id="drawtion-close" title="Close Toolbar">
         <svg viewBox="0 0 24 24">
-          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          <path d="M6.5 6.5l11 11"/>
+          <path d="M17.5 6.5l-11 11"/>
         </svg>
       </button>
     `;
@@ -729,8 +746,11 @@ class Drawtion {
     this.shareMenu.style.zIndex = '100001';
     this.shareMenu.innerHTML = `
       <button class="drawtion-share-option" id="drawtion-share-pdf" type="button">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6zm2-5h8v2H8zm0-4h8v2H8z"/>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/>
+          <path d="M14 3v5h5"/>
+          <path d="M9 13h6"/>
+          <path d="M9 17h4"/>
         </svg>
         <div class="drawtion-share-option-text">
           <div class="drawtion-share-option-title">Export page as PDF</div>
@@ -738,8 +758,10 @@ class Drawtion {
         </div>
       </button>
       <button class="drawtion-share-option" id="drawtion-share-image" type="button">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z"/>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <circle cx="8.5" cy="10" r="1.5"/>
+          <path d="M21 16l-5-5-9 8"/>
         </svg>
         <div class="drawtion-share-option-text">
           <div class="drawtion-share-option-title">Save viewport as image</div>
