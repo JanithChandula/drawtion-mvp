@@ -348,11 +348,11 @@
   background: #ffffff;
   border-radius: 10px;
   box-shadow: var(--dt-island-shadow);
-  padding: 12px;
+  padding: 16px;
   z-index: 10001;
   display: none;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
   font-family: var(--dt-font);
   animation: drawtion-pop 0.12s ease-out;
 }
@@ -379,9 +379,10 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--dt-on-surface);
-  margin-bottom: 8px;
+  margin: 0 0 10px;
   letter-spacing: 0;
   text-transform: none;
+  line-height: 1;
   font-family: var(--dt-font);
 }
 
@@ -390,7 +391,7 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
-  margin-bottom: 10px;
+  margin: 0;
 }
 
 .drawtion-palette-color {
@@ -418,9 +419,20 @@
   box-shadow: 0 0 0 1px #ffffff, 0 0 0 3px var(--dt-primary);
 }
 
+.drawtion-custom-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--dt-muted);
+  cursor: pointer;
+}
+
 .drawtion-color-picker {
-  width: 100%;
-  height: 32px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
   padding: 2px;
   border: 1px solid var(--dt-line);
   border-radius: 6px;
@@ -429,7 +441,7 @@
   margin: 0;
 }
 
-.drawtion-color-picker:hover {
+.drawtion-custom-color:hover .drawtion-color-picker {
   border-color: var(--dt-primary);
 }
 
@@ -458,24 +470,47 @@
 
 .drawtion-fill-options {
   display: flex;
-  gap: 14px;
+  gap: 4px;
+  padding: 3px;
+  background: #f4f4f6;
+  border-radius: 8px;
 }
 
 .drawtion-fill-option {
+  position: relative;
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  padding: 6px 8px;
+  border-radius: 6px;
   font-size: 12px;
-  color: var(--dt-on-surface);
+  color: var(--dt-muted);
   font-family: var(--dt-font);
   cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
+.drawtion-fill-option:hover {
+  color: var(--dt-on-surface);
+}
+
+/* The radio stays in the DOM (the tool reads its value) but the row itself is
+   the control. */
 .drawtion-fill-option input[type="radio"] {
-  accent-color: var(--dt-primary);
-  width: 14px;
-  height: 14px;
-  cursor: pointer;
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.drawtion-fill-option:has(input:checked) {
+  background: #ffffff;
+  color: var(--dt-primary-darker);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 /* Thickness slider */
@@ -492,10 +527,10 @@
   height: 4px;
   appearance: none;
   -webkit-appearance: none;
-  background: var(--dt-line);
+  background: #e3e3e8;
   border-radius: 999px;
   outline: none;
-  margin: 4px 0;
+  margin: 2px 0 8px;
   box-shadow: none;
 }
 
@@ -543,7 +578,7 @@
   justify-content: space-between;
   font-size: 11px;
   color: var(--dt-muted);
-  margin-top: 4px;
+  margin-top: 0;
   padding: 0;
   font-weight: 400;
   letter-spacing: 0;

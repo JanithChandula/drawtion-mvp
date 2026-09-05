@@ -705,27 +705,29 @@ class Drawtion {
     this.dropdown.style.zIndex = '100000';
     this.dropdown.innerHTML = `
       <div class="drawtion-dropdown-section">
-        <div class="drawtion-dropdown-label">Colors</div>
+        <div class="drawtion-dropdown-label">Color</div>
         <div class="drawtion-palette">
           ${this.presetColors.map(color => `
             <button class="drawtion-palette-color" data-color="${color}" style="background:${color}"></button>
           `).join('')}
         </div>
-        </div>
-        <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="Custom Color">
+        <label class="drawtion-custom-color">
+          <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="Custom Color">
+          <span>Custom</span>
+        </label>
       </div>
       <div class="drawtion-fill-style-section" style="display: none;">
-          <div class="drawtion-fill-style-label">Fill Style</div>
-          <div class="drawtion-fill-options">
-              <label class="drawtion-fill-option">
-                  <input type="radio" name="drawtion-fill-style" value="outline" checked>
-                  Border Only
-              </label>
-              <label class="drawtion-fill-option">
-                  <input type="radio" name="drawtion-fill-style" value="solid">
-                  Solid Fill
-              </label>
-          </div>
+        <div class="drawtion-fill-style-label">Fill style</div>
+        <div class="drawtion-fill-options">
+          <label class="drawtion-fill-option">
+            <input type="radio" name="drawtion-fill-style" value="outline" checked>
+            <span>Border</span>
+          </label>
+          <label class="drawtion-fill-option">
+            <input type="radio" name="drawtion-fill-style" value="solid">
+            <span>Solid</span>
+          </label>
+        </div>
       </div>
       <div class="drawtion-thickness-section">
         <div class="drawtion-thickness-label">Thickness</div>
@@ -839,7 +841,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isPenActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
       this.isPenActive = willShow;
       this.isArrowActive = false; // Reset arrow
       this.isEraserActive = false;
@@ -856,6 +858,9 @@ class Drawtion {
       if (colorSection) colorSection.style.display = 'block';
       const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
       if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for pen
+
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
 
       // Update slider to pen width
       widthSlider.value = this.currentPenWidth;
@@ -889,7 +894,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isArrowActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
 
       this.isArrowActive = willShow;
       this.isPenActive = false;
@@ -913,6 +918,9 @@ class Drawtion {
       // Decision: Use pen width setting for arrow too, so Show thickness section
       const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
       if (thicknessSection) thicknessSection.style.display = 'flex';
+
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
 
       // Update slider to pen width (shared)
       widthSlider.value = this.currentPenWidth;
@@ -938,7 +946,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isEraserActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
       this.isEraserActive = willShow;
       this.isPenActive = false;
       this.isArrowActive = false;
@@ -956,6 +964,9 @@ class Drawtion {
 
       const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
       if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for eraser
+
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
 
       // Update slider to eraser width
       widthSlider.value = this.currentEraserWidth;
@@ -992,7 +1003,7 @@ class Drawtion {
         // Show dropdown for color selection
         this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
         this.dropdown.style.left = `${left}px`;
-        this.dropdown.style.display = 'block';
+        this.dropdown.style.display = 'flex';
 
         // Update UI
         const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
@@ -1001,6 +1012,9 @@ class Drawtion {
         // Hide thickness section for text (optional, but good UX since slider doesn't affect text size yet)
         const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
         if (thicknessSection) thicknessSection.style.display = 'none';
+
+        const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+        if (fillStyleSection) fillStyleSection.style.display = 'none';
       }
 
       this.isPenActive = false;
@@ -1052,7 +1066,7 @@ class Drawtion {
         this.isRectangleActive = true;
         this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
         this.dropdown.style.left = `${left}px`;
-        this.dropdown.style.display = 'block';
+        this.dropdown.style.display = 'flex';
 
         // Show color section
         const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
@@ -1104,7 +1118,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isHighlighterActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
       this.isHighlighterActive = willShow;
       this.isPenActive = false;
       this.isArrowActive = false;
