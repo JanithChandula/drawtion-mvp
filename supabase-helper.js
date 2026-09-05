@@ -22,6 +22,119 @@ class SupabaseHelper {
         }
     }
 
+    // --- On-page canvas drawings -------------------------------------------
+
+    // Save drawing to Supabase
+    async saveDrawing(pageUrl, drawingData) {
+        try {
+            // Check authentication first
+            const isAuth = await this.checkAuthStatus();
+            if (!isAuth) {
+                if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) console.log('User not authenticated, skipping Supabase save');
+                return { success: false, error: 'Not authenticated' };
+            }
+
+            // Send message to background script to save to Supabase
+            const response = await chrome.runtime.sendMessage({
+                action: 'saveDrawing',
+                pageUrl: pageUrl,
+                drawingData: drawingData
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error saving to Supabase:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Load drawing from Supabase
+    async loadDrawing(pageUrl) {
+        try {
+            // Check authentication first
+            const isAuth = await this.checkAuthStatus();
+            if (!isAuth) {
+                if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) console.log('User not authenticated, skipping Supabase load');
+                return { success: false, error: 'Not authenticated' };
+            }
+
+            // Send message to background script to load from Supabase
+            const response = await chrome.runtime.sendMessage({
+                action: 'loadDrawing',
+                pageUrl: pageUrl
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error loading from Supabase:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Sync local storage with Supabase
+    async syncDrawing(pageUrl, localData) {
+        try {
+            const isAuth = await this.checkAuthStatus();
+            if (!isAuth) {
+                return { success: false, error: 'Not authenticated' };
+            }
+
+            // Load from Supabase
+            const supabaseData = await this.loadDrawing(pageUrl);
+
+            if (supabaseData.success && supabaseData.data) {
+                // Compare timestamps or use Supabase data as source of truth
+                return { success: true, data: supabaseData.data, source: 'supabase' };
+            } else if (localData) {
+                // If no Supabase data but we have local data, upload it
+                await this.saveDrawing(pageUrl, localData);
+                return { success: true, data: localData, source: 'local' };
+            }
+
+            return { success: false, error: 'No data found' };
+        } catch (error) {
+            console.error('Error syncing drawing:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Delete drawing from Supabase
+    async deleteDrawing(pageUrl) {
+        try {
+            const isAuth = await this.checkAuthStatus();
+            if (!isAuth) {
+                return { success: false, error: 'Not authenticated' };
+            }
+
+            const response = await chrome.runtime.sendMessage({
+                action: 'deleteDrawing',
+                pageUrl: pageUrl
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error deleting from Supabase:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Check if user can draw on a specific page
+    async canDrawOnPage(pageUrl) {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'canDrawOnPage',
+                pageUrl: pageUrl
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error checking if can draw:', error);
+            return { canDraw: true, reason: 'Error - allowing' }; // Fail open
+        }
+    }
+
+    // --- Embedded Excalidraw boards ----------------------------------------
+
     // Create a new Excalidraw board for the current user.
     // Returns { success, boardId, editToken } or { success:false, reason }.
     async createBoard(pageUrl) {

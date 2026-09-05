@@ -4,15 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-JotLayer (internal name "Drawtion") is a Chrome Manifest V3 extension that lets users drop **embedded Excalidraw drawing boards** into Notion pages. Clicking the extension's single on-page button creates a board (under the signed-in user) and inserts a native Notion `/embed` block pointing at a hosted Excalidraw editor. Auth and subscription tier are handled by Supabase. Boards are persisted to Supabase from the embedded editor, not by the extension.
+JotLayer (internal name "Drawtion") is a Chrome Manifest V3 extension that adds drawing to Notion pages. It offers **two drawing surfaces**, both reachable from one floating toolbar:
 
-> Earlier versions overlaid a hand-rolled canvas drawing engine directly on the page. That engine was fully removed; see git history if you need it.
+1. **Draw on the page** — a hand-rolled canvas engine overlaid on the Notion scroller (pen, arrow, eraser, text, rectangle, highlighter, plus PDF/PNG export). Strokes are saved to the `drawings` table, one row per (user, page).
+2. **Draw on an embed** — the toolbar's board button creates a board row and inserts a native Notion `/embed` block pointing at a hosted Excalidraw editor. Scene persistence for these boards happens inside the iframe, not in the extension.
+
+Auth and subscription tier are handled by Supabase.
 
 ### Three deployable pieces
 
-1. **Extension** (this repo root) — Google sign-in + the single "insert board" button + Notion embed insertion.
+1. **Extension** (this repo root) — Google sign-in + the on-page canvas engine + the "insert board" button and Notion embed insertion.
 2. **Web app** (`web/`) — a Vite + React app embedding `@excalidraw/excalidraw`, deployed to Vercel. Notion loads it in an iframe at `/b/<boardId>#k=<editToken>`.
-3. **Supabase** (`supabase/`) — `boards` table + the `board` edge function (capability-token gateway for the iframe).
+3. **Supabase** (`supabase/`) — `drawings` and `boards` tables + the `board` edge function (capability-token gateway for the iframe).
 
 See `BOARDS_SETUP.md` for end-to-end deploy steps.
 
@@ -32,8 +35,8 @@ There is no test suite, linter, or dev server. Iteration loop:
 
 The extension has three JS surfaces that communicate via `chrome.runtime.sendMessage`:
 
-- **Content script** (`content.js`, loaded on `https://www.notion.so/*`) — a slim `Drawtion` class that owns: the single floating button (`.drawtion-fab`), login/upgrade overlays, toasts, and the Notion `/embed` insertion automation (`insertEmbedBlock`, with a clipboard fallback). It builds the embed URL from `EMBED_APP_URL`. Also loaded into the page: `config.js` (exposes `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EMBED_APP_URL`, `DEBUG_MODE`, `TEMPORARILY_FREE` as globals) and `supabase-helper.js` (thin `SupabaseHelper` that only forwards actions to the background — it never talks to Supabase directly).
-- **Background service worker** (`background.js` → bundled to `background-bundle.js`) — the **only** place that imports `@supabase/supabase-js` and holds the Supabase client. OAuth, session storage (custom `chrome.storage.local` adapter), board creation, and subscription enforcement live here. Message API: `signInWithGoogle`, `signOut`, `getSession`, `createBoard`, `getSubscriptionStatus`, `refreshSubscription`, `submitFeedback`, `toggleToolbar`.
+- **Content script** (`content.js`, loaded on `https://www.notion.so/*`) — one large `Drawtion` class owning both surfaces: the draggable toolbar (`.drawtion-toolbar`) and its dropdown/share menu, the overlay canvas plus text boxes and rectangles, drawing persistence, login/upgrade overlays, and — under the "Embedded Excalidraw boards" section — `insertBoard`/`insertEmbedBlock`, the Notion `/embed` automation (with a clipboard fallback) that builds its URL from `EMBED_APP_URL`. Also loaded into the page: `config.js` (exposes `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EMBED_APP_URL`, `DEBUG_MODE`, `TEMPORARILY_FREE` as globals) and `supabase-helper.js` (thin `SupabaseHelper` that only forwards actions to the background — it never talks to Supabase directly).
+- **Background service worker** (`background.js` → bundled to `background-bundle.js`) — the **only** place that imports `@supabase/supabase-js` and holds the Supabase client. OAuth, session storage (custom `chrome.storage.local` adapter), drawing read/write, board creation, and subscription enforcement live here. Message API: `signInWithGoogle`, `signOut`, `getSession`, `saveDrawing`, `loadDrawing`, `deleteDrawing`, `canDrawOnPage`, `createBoard`, `captureViewport`, `getSubscriptionStatus`, `refreshSubscription`, `submitFeedback`, `toggleToolbar`.
 - **Popup** (`popup.html` + `popup.js` + `popup.css`) — auth UI and subscription status; talks to the background via the same message API.
 - **Web app** (`web/App.tsx`) — loads/saves the board scene via the `board` edge function, authorized by the `editToken` from the URL hash. The extension does **not** read/write board contents.
 
@@ -45,13 +48,12 @@ The extension has three JS surfaces that communicate via `chrome.runtime.sendMes
 
 - `profiles(id, subscription_status)` — `subscription_status` is one of `free | pro | lifetime`. Missing row ⇒ treated as free.
 - `boards(id, user_id, page_url, title, scene jsonb, edit_token, created_at, updated_at)` — one row per board (multiple per Notion page allowed). `scene` is the Excalidraw `{elements, appState, files}`. `edit_token` is a capability secret that lives only in the embed URL hash. RLS: owners get full access; the iframe reaches rows **only** via the `board` edge function (service role, after validating `edit_token`). See `supabase/migrations/0001_boards.sql`.
+- `drawings(id, user_id, page_url, drawing_data jsonb, created_at, updated_at)` — one row per (user, Notion page) for the on-page canvas surface. Read and written directly by the extension with the user's JWT; RLS restricts rows to their owner. See `supabase/migrations/0002_drawings.sql`.
 - `feedback(user_id, rating, message)`.
-
-The legacy `drawings` table is no longer read or written.
 
 ### Free tier enforcement
 
-`createBoard` in `background.js` is the single server-side gate: before inserting a new board it re-checks the profile and counts the user's `boards` rows. Free users are capped at `FREE_TIER_PAGE_LIMIT = 5` boards (the `page_count`/`page_limit` fields in `subscription_cache` now count boards). `getSubscriptionStatus` keeps a 5-minute cache in `chrome.storage.local`.
+The two surfaces share **one** quota: `countUserUsage()` in `background.js` is `drawings` rows + `boards` rows, and free users are capped at `FREE_TIER_PAGE_LIMIT = 5` combined (that sum is the `page_count` in `subscription_cache`). There are two server-side gates, both re-reading the DB rather than the cache: `createBoard` before inserting a board, and `saveDrawingToSupabase` before inserting a drawing for a page the user hasn't drawn on yet. `canDrawOnPage` is the advisory pre-check the content script uses to decide whether a tool click should open the upgrade prompt — it lets a user keep editing pages they already drew on. `getSubscriptionStatus` keeps a 5-minute cache in `chrome.storage.local`.
 
 `TEMPORARILY_FREE` in `config.js` is a global kill-switch that grants pro to everyone — keep this in mind when debugging subscription logic.
 
@@ -63,5 +65,5 @@ The legacy `drawings` table is no longer read or written.
 
 - Debug logs gated by `DEBUG_MODE` (from `config.js`). Use `this.log(...)` / `this.warn(...)` inside the `Drawtion` class rather than `console.log` directly.
 - i18n strings live in `_locales/<lang>/messages.json` and are referenced via `__MSG_extensionName__` / `__MSG_extensionDescription__` in `manifest.json`.
-- CSS is split by surface: `styles.css` (the floating button + toasts on Notion pages), `login-prompt.css` (login/upgrade overlay), `popup.css` (extension popup). The `web/` app is styled separately.
+- CSS is split by surface: `styles.css` (toolbar, canvas, text boxes, rectangles, share menu, toasts), `login-prompt.css` (login/upgrade overlay), `popup.css` (extension popup). The `web/` app is styled separately.
 - The `web/` app has its own `package.json`/build (`cd web && npm run build`) and is independent of the extension's esbuild step.
