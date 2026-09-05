@@ -71,6 +71,10 @@ class DrawtionRatePrompt {
       this.nodes = null;
     }
     if (payload) DrawtionRatePrompt.markResponded(payload);
+
+    // The SidePDF notification queues up behind this card so the two never
+    // land on top of each other.
+    if (this.app && typeof this.app.onRatePromptClosed === 'function') this.app.onRatePromptClosed();
   }
 
   onKeyDown(e) {

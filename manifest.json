@@ -38,13 +38,15 @@
         "supabase-helper.js",
         "onboarding.js",
         "rate-prompt.js",
+        "promo.js",
         "content.js"
       ],
       "css": [
         "styles.css",
         "login-prompt.css",
         "onboarding.css",
-        "rate-prompt.css"
+        "rate-prompt.css",
+        "promo.css"
       ]
     }
   ],
@@ -55,7 +57,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "icon.png"
+        "icon.png",
+        "sidepdf-con-128.png"
       ],
       "matches": [
         "https://www.notion.so/*",

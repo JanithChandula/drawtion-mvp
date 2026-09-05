@@ -23,6 +23,8 @@ class Drawtion {
     this.bannersDeferred = false; // Banners held back by the tour
     this.ratePrompt = null; // Lazily created DrawtionRatePrompt
     this.ratePromptTimer = null;
+    this.promo = null; // Lazily created DrawtionPromo
+    this.promoTimer = null;
     this.isLoaded = false; // Flag to prevent saving before loading is complete
     this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
     this.cachedDrawingData = null; // Store source data to allow re-rendering instead of snapshotting
@@ -213,6 +215,23 @@ class Drawtion {
     if (!this.bannersDeferred) return;
     this.bannersDeferred = false;
     setTimeout(() => this.showPageBanners(), 600);
+  }
+
+  // The SidePDF notification trails the rating card, so a new user gets the
+  // tour, then the rating, then this, never two at once.
+  onRatePromptClosed() {
+    if (typeof window.DrawtionPromo === 'undefined') return;
+    if (this.promoTimer) return;
+
+    this.promoTimer = setTimeout(async () => {
+      this.promoTimer = null;
+      if (await window.DrawtionPromo.hasSeen()) return;
+      if (this.tour && this.tour.active) return;
+      if (!this.toolbar || !document.body.contains(this.toolbar)) return;
+
+      this.promo = this.promo || new window.DrawtionPromo(this);
+      this.promo.show();
+    }, window.DrawtionPromo.DELAY_MS);
   }
 
   // The rating card follows the tour by a minute, so the user has actually
@@ -2898,6 +2917,15 @@ class Drawtion {
     if (this.ratePrompt) {
       this.ratePrompt.close(null); // no response recorded: ask again later
       this.ratePrompt = null;
+    }
+
+    if (this.promoTimer) {
+      clearTimeout(this.promoTimer);
+      this.promoTimer = null;
+    }
+    if (this.promo) {
+      this.promo.close(null);
+      this.promo = null;
     }
 
     // Hide and remove toolbar
