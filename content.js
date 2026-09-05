@@ -18,6 +18,11 @@ class Drawtion {
     this.currentHighlighterWidth = 20; // Wide default for highlighter
     this.currentPageUrl = window.location.href;
     this.inserting = false; // Guard against double-clicks on the board button
+    this.tour = null; // Lazily created DrawtionTour
+    this.tourPending = false; // Tour is running or about to
+    this.bannersDeferred = false; // Banners held back by the tour
+    this.ratePrompt = null; // Lazily created DrawtionRatePrompt
+    this.ratePromptTimer = null;
     this.isLoaded = false; // Flag to prevent saving before loading is complete
     this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
     this.cachedDrawingData = null; // Store source data to allow re-rendering instead of snapshotting
@@ -169,6 +174,70 @@ class Drawtion {
 
     // Start a periodic check to ensure canvas stays attached (fixes SPA navigation issues)
     this.startCanvasPersistenceCheck();
+
+    this.maybeStartTour();
+  }
+
+  // First run only: walk the user through the toolbar. Replayed on demand from
+  // the extension popup via the 'startTour' message.
+  async maybeStartTour() {
+    if (typeof window.DrawtionTour === 'undefined') return;
+    this.tour = this.tour || new window.DrawtionTour(this);
+    this.tourPending = true; // set before the await, so banners defer meanwhile
+    if (await window.DrawtionTour.hasSeen()) {
+      this.tourPending = false;
+      return;
+    }
+    // Let Notion settle so the toolbar is measured in its final position.
+    setTimeout(() => this.tour.start(), 800);
+  }
+
+  // These banners are positioned over the toolbar, so they are held back while
+  // the tour is running (or about to run) and released by onTourEnd().
+  showPageBanners() {
+    if (this.tourPending || (this.tour && this.tour.active)) {
+      this.bannersDeferred = true;
+      this.log('Page banners deferred until the tour finishes');
+      return;
+    }
+
+    this.showWelcomeBanner();
+    this.showFreePlanWarning();
+    this.showRateUsBanner();
+  }
+
+  onTourEnd() {
+    this.tourPending = false;
+    this.scheduleRatePrompt();
+
+    if (!this.bannersDeferred) return;
+    this.bannersDeferred = false;
+    setTimeout(() => this.showPageBanners(), 600);
+  }
+
+  // The rating card follows the tour by a minute, so the user has actually
+  // touched the tools before being asked what they think.
+  scheduleRatePrompt() {
+    if (typeof window.DrawtionRatePrompt === 'undefined') return;
+    if (this.ratePromptTimer) return;
+
+    this.ratePromptTimer = setTimeout(async () => {
+      this.ratePromptTimer = null;
+      if (await window.DrawtionRatePrompt.hasResponded()) return;
+      if (this.tour && this.tour.active) return; // replaying the tour, ask later
+      if (!this.toolbar || !document.body.contains(this.toolbar)) return;
+
+      this.ratePrompt = this.ratePrompt || new window.DrawtionRatePrompt(this);
+      this.ratePrompt.show();
+    }, window.DrawtionRatePrompt.DELAY_MS);
+  }
+
+  startTour() {
+    if (typeof window.DrawtionTour === 'undefined') return;
+    if (!this.toolbar) return;
+    this.tour = this.tour || new window.DrawtionTour(this);
+    this.tourPending = true;
+    this.tour.start();
   }
 
   startCanvasPersistenceCheck() {
@@ -516,6 +585,24 @@ class Drawtion {
       this.log('[Drawtion] Skipping Rate Us banner: Already shown this session');
       return;
     }
+
+    // The in-page rating card asks the same question; if it has been answered,
+    // do not ask again from a banner.
+    if (typeof window.DrawtionRatePrompt !== 'undefined') {
+      window.DrawtionRatePrompt.hasResponded().then((responded) => {
+        if (responded) {
+          this.log('[Drawtion] Skipping Rate Us banner: already rated');
+          return;
+        }
+        this.renderRateUsBanner();
+      });
+      return;
+    }
+
+    this.renderRateUsBanner();
+  }
+
+  renderRateUsBanner() {
 
     // Check if user already dismissed the banner for this page count milestone
     chrome.storage.local.get(['drawtion_rate_dismissed_at_count'], (result) => {
@@ -1553,17 +1640,7 @@ class Drawtion {
 
     // Trigger upsell warning immediately on load (User Request)
     // Trigger upsell warning immediately on load (User Request)
-    setTimeout(() => {
-      this.showWelcomeBanner(); // Show onboarding first? Or concurrently? Banner positions overlap...
-      // Let's offset the welcome banner slightly if both might show, or just show it.
-      // Since welcome banner is key for new users, we should show it.
-      // We haven't built coordinate management for banners, so they WILL overlap if both show.
-      // Ideally, check: if welcome banner showing, delay or offset others?
-      // For now, let's just trigger it. It's safe.
-
-      this.showFreePlanWarning();
-      this.showRateUsBanner();
-    }, 1000);
+    setTimeout(() => this.showPageBanners(), 1000);
 
     // 2. Find the new scroller (Notion likely replaced it)
     // We must find the MAIN scroller, not the sidebar scroller (which is narrow)
@@ -2569,8 +2646,13 @@ class Drawtion {
   // URL to the clipboard if Notion's (undocumented) DOM doesn't cooperate.
   async insertEmbedBlock(url) {
     try {
-      const editable = this.focusNotionEditable();
-      if (!editable) throw new Error('No Notion editable block found');
+      // Poll briefly: the board creation round trip can land before Notion has
+      // finished rendering the page body.
+      const editable = await this.waitFor(() => this.focusNotionEditable(), 1500).catch(() => null);
+      if (!editable) {
+        this.logNoEditable();
+        throw new Error('No Notion editable block found');
+      }
 
       // Open the slash menu and filter to the Embed command.
       this.typeIntoEditable(editable, '/embed');
@@ -2615,23 +2697,72 @@ class Drawtion {
 
   // --- Notion DOM helpers (best-effort; resilient via the clipboard fallback) --
 
-  focusNotionEditable() {
-    const content = document.querySelector('.notion-page-content') || document.querySelector('.notion-frame');
-    if (!content) return null;
+  // Containers Notion has used for the page body. Class names here are
+  // undocumented and drift between releases, hence the cascade below.
+  static get PAGE_CONTAINERS() {
+    return ['.notion-page-content', '.notion-frame', '.notion-scroller', 'main'];
+  }
 
+  // Find a Notion block to type the slash command into. Tries progressively
+  // looser strategies rather than trusting a single selector, because a rename
+  // on Notion's side used to take the whole feature down. Quiet by design: it
+  // gets polled, so the diagnostic lives in logNoEditable() instead.
+  focusNotionEditable() {
+    // 1. A block the user already had focused.
     const active = document.activeElement;
-    if (active && active.isContentEditable && content.contains(active)) {
+    if (this.isPageEditable(active)) {
       this.placeCaretEnd(active);
       return active;
     }
 
-    const editables = content.querySelectorAll('[contenteditable="true"]');
-    const target = editables[editables.length - 1];
-    if (target) {
-      target.focus();
-      this.placeCaretEnd(target);
+    // 2. The last editable block inside a known page container.
+    for (const selector of Drawtion.PAGE_CONTAINERS) {
+      for (const scope of document.querySelectorAll(selector)) {
+        const target = this.lastEditableIn(scope);
+        if (target) return this.focusEditable(target);
+      }
     }
-    return target || null;
+
+    // 3. Any editable block on the page that isn't one of ours. If Notion has
+    //    renamed its containers, an editable block is still an editable block.
+    const fallback = this.lastEditableIn(document);
+    return fallback ? this.focusEditable(fallback) : null;
+  }
+
+  focusEditable(el) {
+    el.focus();
+    this.placeCaretEnd(el);
+    return el;
+  }
+
+  // Editable, laid out on screen, and not part of JotLayer's own UI - our text
+  // boxes are contenteditable too and must never be typed into.
+  isPageEditable(el) {
+    if (!el || !el.isContentEditable) return false;
+    if (el.closest('.drawtion-textbox-wrapper, .drawtion-toolbar, .drawtion-dropdown, .drawtion-share-menu, .drawtion-login-prompt')) {
+      return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  lastEditableIn(root) {
+    const editables = root.querySelectorAll('[contenteditable="true"]');
+    for (let i = editables.length - 1; i >= 0; i--) {
+      if (this.isPageEditable(editables[i])) return editables[i];
+    }
+    return null;
+  }
+
+  // Dumps what the page actually looked like, so a future breakage is
+  // diagnosable from the error report alone.
+  logNoEditable() {
+    this.warn('No Notion editable block found', {
+      url: location.href,
+      contentEditables: document.querySelectorAll('[contenteditable="true"]').length,
+      containersPresent: Drawtion.PAGE_CONTAINERS.filter((sel) => document.querySelector(sel)),
+      sameOriginFrames: document.querySelectorAll('iframe').length
+    });
   }
 
   placeCaretEnd(el) {
@@ -2727,6 +2858,10 @@ class Drawtion {
         }
       }
 
+      if (message.action === 'startTour') {
+        this.startTour();
+      }
+
       if (message.action === 'SIGNED_OUT') {
         // User signed out - clean up UI and show login prompt
         this.handleSignOut();
@@ -2751,6 +2886,20 @@ class Drawtion {
   }
 
   handleSignOut() {
+    if (this.tour) {
+      this.tour.stop();
+      this.tour = null;
+    }
+
+    if (this.ratePromptTimer) {
+      clearTimeout(this.ratePromptTimer);
+      this.ratePromptTimer = null;
+    }
+    if (this.ratePrompt) {
+      this.ratePrompt.close(null); // no response recorded: ask again later
+      this.ratePrompt = null;
+    }
+
     // Hide and remove toolbar
     if (this.toolbar) {
       this.toolbar.remove();

@@ -666,6 +666,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         });
     }
 
+    if (message.action === 'startTour') {
+        // Replay the onboarding tour in the active Notion tab.
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            const tab = tabs[0];
+            const onNotion = tab?.url && /^https:\/\/(www\.notion\.so|app\.notion\.com)\//.test(tab.url);
+            if (!tab?.id || !onNotion) {
+                sendResponse({ success: false, error: 'Open a Notion page first' });
+                return;
+            }
+            chrome.tabs.sendMessage(tab.id, { action: 'startTour' }, () => {
+                sendResponse({ success: !chrome.runtime.lastError });
+            });
+        });
+        return true;
+    }
+
 });
 
 // Listen for auth state changes

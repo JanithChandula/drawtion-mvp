@@ -36,11 +36,15 @@
       "js": [
         "config.js",
         "supabase-helper.js",
+        "onboarding.js",
+        "rate-prompt.js",
         "content.js"
       ],
       "css": [
         "styles.css",
-        "login-prompt.css"
+        "login-prompt.css",
+        "onboarding.css",
+        "rate-prompt.css"
       ]
     }
   ],

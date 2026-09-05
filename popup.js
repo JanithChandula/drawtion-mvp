@@ -190,6 +190,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         chrome.tabs.create({ url: 'https://chromewebstore.google.com/detail/jotlayer-draw-on-notion/jagldjpfejaiccobhdgofbjaemjkmpjo' });
     });
 
+    // Replay the onboarding tour in the active Notion tab.
+    const tourBtn = document.getElementById('tour-btn');
+    tourBtn.addEventListener('click', async () => {
+        const original = tourBtn.innerHTML;
+        try {
+            const response = await chrome.runtime.sendMessage({ action: 'startTour' });
+            if (response && response.success) {
+                window.close();
+                return;
+            }
+            tourBtn.textContent = (response && response.error) || 'Open a Notion page first';
+        } catch (error) {
+            console.error('Error starting tour:', error);
+            tourBtn.textContent = 'Open a Notion page first';
+        }
+        setTimeout(() => { tourBtn.innerHTML = original; }, 2200);
+    });
+
     // Feedback handling
     const feedbackBtn = document.getElementById('feedback-btn');
     const feedbackModal = document.getElementById('feedback-modal');

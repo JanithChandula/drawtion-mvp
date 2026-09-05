@@ -1,0 +1,317 @@
+/* JotLayer onboarding tour - spotlight overlay + anchored popovers.
+   Sits above everything, including the toolbar (z-index 10000) and Notion's own
+   overlays, so the ids here run near the top of the stacking range. */
+
+.drawtion-tour,
+.drawtion-tour *,
+.drawtion-tour *::before,
+.drawtion-tour *::after {
+  box-sizing: border-box;
+}
+
+.drawtion-tour {
+  --dt-tour-accent: #6965db;
+  --dt-tour-accent-dark: #5b57d1;
+  --dt-tour-ink: #ffffff;
+  --dt-tour-font: "Assistant", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* The dimming is done entirely by this element's shadow: the ring itself is
+   transparent, so whatever it sits over stays fully lit. A zero-size ring
+   (the welcome step) therefore dims the whole page. */
+.drawtion-tour-ring {
+  position: fixed;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(10, 10, 18, 0.72);
+  pointer-events: none;
+  z-index: 2147483640;
+  transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease;
+}
+
+/* The control being described: raised above the dimming layer, given a solid
+   backing and an accent ring so it reads unmistakably. */
+.drawtion-tour-spotlit {
+  /* No `position` here on purpose: the toolbar is position:fixed, and forcing
+     `relative` dropped it out of its fixed slot and into page flow. spotlight()
+     adds `relative` only to elements that are actually static.
+     Border radius is left alone too, so each element keeps its own. */
+  z-index: 2147483641;
+  background: #ffffff !important;
+  color: #1b1b1f !important;
+  animation: drawtion-tour-glow 1.6s ease-in-out infinite;
+}
+
+.drawtion-tour-spotlit svg {
+  stroke: currentColor;
+}
+
+@keyframes drawtion-tour-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px #6965db, 0 0 0 7px rgba(105, 101, 219, 0.32), 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+
+  50% {
+    box-shadow: 0 0 0 3px #6965db, 0 0 0 12px rgba(105, 101, 219, 0.14), 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawtion-tour-spotlit {
+    animation: none;
+    box-shadow: 0 0 0 3px #6965db, 0 0 0 8px rgba(105, 101, 219, 0.3), 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+}
+
+.drawtion-tour-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483641;
+  cursor: default;
+}
+
+.drawtion-tour-card {
+  position: fixed;
+  z-index: 2147483642;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  background: var(--dt-tour-accent);
+  color: var(--dt-tour-ink);
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  font-family: var(--dt-tour-font);
+  animation: drawtion-tour-in 0.16s ease-out;
+}
+
+@keyframes drawtion-tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.drawtion-tour-main {
+  position: relative;
+  min-width: 0;
+  padding: 22px 22px 18px;
+}
+
+/* The illustration panel only exists on the welcome card. */
+.drawtion-tour-art {
+  display: none;
+}
+
+.drawtion-tour-card--centered {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  overflow: hidden;
+  animation: drawtion-tour-pop 0.2s ease-out;
+}
+
+.drawtion-tour-card--welcome {
+  display: flex;
+  width: 720px;
+}
+
+/* Closing card: single column, a touch wider than a popover. */
+.drawtion-tour-card--finish {
+  width: 420px;
+  text-align: left;
+}
+
+.drawtion-tour-card--finish .drawtion-tour-main {
+  padding: 26px 28px 22px;
+}
+
+.drawtion-tour-card--finish .drawtion-tour-title {
+  font-size: 22px;
+}
+
+.drawtion-tour-card--finish .drawtion-tour-text {
+  font-size: 14px;
+}
+
+/* Badge only appears on the closing card. */
+.drawtion-tour-badge {
+  display: none;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 16px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.drawtion-tour-card--finish .drawtion-tour-badge {
+  display: flex;
+}
+
+@keyframes drawtion-tour-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.drawtion-tour-card--welcome .drawtion-tour-art {
+  display: block;
+  flex: 0 0 300px;
+  background: #1f2159;
+  padding: 18px 8px;
+}
+
+.drawtion-tour-card--welcome .drawtion-tour-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 34px 34px 26px;
+}
+
+.drawtion-tour-card--welcome .drawtion-tour-foot {
+  margin-top: auto;
+  padding-top: 32px;
+}
+
+.drawtion-tour-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.drawtion-tour-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.drawtion-tour-title {
+  margin: 0 32px 10px 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.drawtion-tour-card--welcome .drawtion-tour-title {
+  font-size: 26px;
+  margin-bottom: 14px;
+}
+
+.drawtion-tour-text {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.drawtion-tour-card--welcome .drawtion-tour-text {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.drawtion-tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 20px;
+}
+
+.drawtion-tour-count {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+}
+
+.drawtion-tour-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.drawtion-tour-btn {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--dt-tour-font);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.drawtion-tour-btn--ghost {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.drawtion-tour-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.drawtion-tour-btn--primary {
+  background: #ffffff;
+  color: var(--dt-tour-accent-dark);
+}
+
+.drawtion-tour-btn--primary:hover {
+  background: #f2f1ff;
+}
+
+/* Arrow: a rotated square tucked under the card edge, moved horizontally by JS
+   so it keeps pointing at the control even when the card is clamped. */
+.drawtion-tour-arrow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--dt-tour-accent);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.drawtion-tour-card[data-placement="bottom"] .drawtion-tour-arrow {
+  top: -6px;
+}
+
+.drawtion-tour-card[data-placement="top"] .drawtion-tour-arrow {
+  bottom: -6px;
+}
+
+.drawtion-tour-card--centered .drawtion-tour-arrow {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .drawtion-tour-card--welcome {
+    width: calc(100vw - 32px);
+  }
+
+  .drawtion-tour-card--welcome .drawtion-tour-art {
+    display: none;
+  }
+}
