@@ -43,6 +43,32 @@ class DrawtionPromo {
     }
   }
 
+  // The pitch in one picture: the page splits open and blank space appears to
+  // write into. Renders in its opened state, so it still reads if the animation
+  // is suppressed.
+  static get VIZ() {
+    return `
+      <svg class="drawtion-promo-viz" viewBox="0 0 240 84" aria-hidden="true">
+        <rect x="72" y="3" width="96" height="78" rx="5" fill="#ffffff" stroke="#dcdce4" stroke-width="1.5"/>
+        <g stroke="#c9c9d4" stroke-width="3.2" stroke-linecap="round">
+          <path d="M82 16h72"/>
+          <path d="M82 25h58"/>
+        </g>
+        <rect class="gap" x="80" y="32" width="80" height="26" rx="3"
+              fill="#eeedff" stroke="#a5a1f5" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <path class="ink" d="M87 48c5-8 10 4 15-3s10 4 15-3 10 4 15-3"
+              fill="none" stroke="#6965db" stroke-width="2.6" stroke-linecap="round"/>
+        <g class="below" stroke="#c9c9d4" stroke-width="3.2" stroke-linecap="round">
+          <path d="M82 66h66"/>
+          <path d="M82 75h44"/>
+        </g>
+        <g class="arrows" stroke="#a5a1f5" stroke-width="2" stroke-linecap="round" fill="none">
+          <path d="M62 31l5-5 5 5M67 26v12"/>
+          <path d="M168 59l5 5 5-5M173 64v-12"/>
+        </g>
+      </svg>`;
+  }
+
   show() {
     if (this.active) return;
     this.active = true;
@@ -54,8 +80,9 @@ class DrawtionPromo {
     node.innerHTML = `
       <img class="drawtion-promo-icon" src="${chrome.runtime.getURL('sidepdf-con-128.png')}" alt="SidePDF">
       <div class="drawtion-promo-body">
-        <div class="drawtion-promo-title">Work with PDFs too?</div>
-        <p class="drawtion-promo-text">SidePDF is our PDF note taker and editor. Handwrite, highlight and type on any PDF, then save it all back into the file.</p>
+        <div class="drawtion-promo-title">Ran out of margin?</div>
+        ${DrawtionPromo.VIZ}
+        <p class="drawtion-promo-text">SidePDF grows the page itself, so you can open blank space anywhere and keep writing. It all saves back into the PDF.</p>
         <button class="drawtion-promo-cta" type="button">Get SidePDF</button>
       </div>
       <button class="drawtion-promo-close" type="button" aria-label="Dismiss">

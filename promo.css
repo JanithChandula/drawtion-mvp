@@ -65,6 +65,108 @@
   line-height: 1.3;
 }
 
+/* The page-opening illustration. Its static state is the opened one, so the
+   picture still makes its point when the animation is suppressed. */
+.drawtion-promo-viz {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0 10px;
+}
+
+.drawtion-promo-viz .gap,
+.drawtion-promo-viz .below,
+.drawtion-promo-viz .ink,
+.drawtion-promo-viz .arrows {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.drawtion-promo-viz .gap {
+  animation: dt-promo-open 4.4s ease-in-out infinite;
+}
+
+.drawtion-promo-viz .below {
+  animation: dt-promo-push 4.4s ease-in-out infinite;
+}
+
+.drawtion-promo-viz .ink {
+  stroke-dasharray: 72;
+  animation: dt-promo-ink 4.4s ease-in-out infinite;
+}
+
+.drawtion-promo-viz .arrows {
+  animation: dt-promo-arrows 4.4s ease-in-out infinite;
+}
+
+@keyframes dt-promo-open {
+  0%, 10% {
+    height: 4px;
+  }
+
+  42%, 86% {
+    height: 26px;
+  }
+
+  100% {
+    height: 4px;
+  }
+}
+
+@keyframes dt-promo-push {
+  0%, 10% {
+    transform: translateY(-22px);
+  }
+
+  42%, 86% {
+    transform: translateY(0);
+  }
+
+  100% {
+    transform: translateY(-22px);
+  }
+}
+
+@keyframes dt-promo-ink {
+  0%, 34% {
+    opacity: 0;
+    stroke-dashoffset: 72;
+  }
+
+  60%, 86% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 72;
+  }
+}
+
+@keyframes dt-promo-arrows {
+  0%, 10% {
+    opacity: 0.25;
+  }
+
+  42%, 86% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawtion-promo-viz .gap,
+  .drawtion-promo-viz .below,
+  .drawtion-promo-viz .ink,
+  .drawtion-promo-viz .arrows {
+    animation: none;
+  }
+}
+
 .drawtion-promo-text {
   margin: 0 0 10px;
   font-size: 12.5px;
