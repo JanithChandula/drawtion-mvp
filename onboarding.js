@@ -24,90 +24,37 @@ class DrawtionTour {
   }
 
   // Each step anchors to a toolbar button by id. A step whose target is missing
-  // from the DOM is skipped rather than pointing at nothing.
+  // from the DOM is skipped rather than pointing at nothing. Copy lives in
+  // _locales/<lang>/messages.json and is read fresh on every call.
   static get STEPS() {
+    const t = window.jlText;
     return [
       {
         id: 'welcome',
         target: null,
-        title: 'Welcome to JotLayer',
-        body: 'Draw, highlight and annotate straight on your Notion pages, and drop full drawing boards into them when you need more room. Here is a quick tour of the toolbar.',
-        next: 'Show me around',
-        skip: 'Skip'
+        title: t('tourWelcomeTitle'),
+        body: t('tourWelcomeBody'),
+        next: t('tourWelcomeCta'),
+        skip: t('tourSkip')
       },
-      {
-        id: 'toolbar',
-        target: '.drawtion-toolbar',
-        title: 'Your toolbar',
-        body: 'This floating bar rides along on every Notion page. Drag it anywhere by its background; the buttons stay clickable. Everything you draw is saved against that page and comes back when you return to it.'
-      },
-      {
-        id: 'pen',
-        target: '#drawtion-pen',
-        title: 'Pen',
-        body: 'Freehand ink. Clicking it starts drawing and opens the settings panel: 25 preset colours, a custom colour picker, and a thickness slider. The colour you choose here is shared with the arrow and text tools.'
-      },
-      {
-        id: 'arrow',
-        target: '#drawtion-arrow',
-        title: 'Arrow',
-        body: 'Press and drag to draw a straight arrow, with the head landing where you release. It borrows the pen’s colour and thickness, so set those first if you want a heavier line.'
-      },
-      {
-        id: 'eraser',
-        target: '#drawtion-eraser',
-        title: 'Eraser',
-        body: 'Rubs out pen, arrow and highlighter strokes wherever you drag. The thickness slider becomes the eraser’s width, and the colour section hides while it is active. Text boxes and rectangles are not touched. Those have their own delete button.'
-      },
-      {
-        id: 'text',
-        target: '#drawtion-text',
-        title: 'Text',
-        body: 'Click anywhere on the page to drop a text box and start typing. Hover a box to reveal a blue handle for dragging it around and a red × to delete it. Text takes the colour selected in the panel.'
-      },
-      {
-        id: 'rectangle',
-        target: '#drawtion-rectangle',
-        title: 'Rectangle',
-        body: 'Drag out a box to frame part of the page. The panel gains a Fill style choice: Border for an outline, Solid for a filled block. Hover a finished rectangle for corner handles to resize it, a handle to move it, and × to remove it.'
-      },
-      {
-        id: 'highlighter',
-        target: '#drawtion-highlighter',
-        title: 'Highlighter',
-        body: 'A wide, translucent stroke for marking up text without burying it. It remembers its own thickness separately from the pen, so switching back and forth keeps both line widths intact.'
-      },
-      {
-        id: 'board',
-        target: '#drawtion-board',
-        title: 'Drawing board',
-        body: 'The second way to draw. This creates a full Excalidraw board and inserts it into the page as a native Notion embed block, with proper canvas space for shapes, arrows, text and images. The board saves itself, so anyone who can open the page sees the latest version.'
-      },
-      {
-        id: 'share',
-        target: '#drawtion-share',
-        title: 'Share and export',
-        body: 'Two ways to get your work out. Export page as PDF prints the whole Notion page with your drawing on top; Save viewport as image grabs a PNG of just what is on screen right now.'
-      },
-      {
-        id: 'clear',
-        target: '#drawtion-clear',
-        title: 'Clear the page',
-        body: 'Wipes every stroke, text box and rectangle on this page and deletes the saved copy. You get a confirmation first, but it cannot be undone. Reach for the eraser if you only want part of it gone.'
-      },
-      {
-        id: 'close',
-        target: '#drawtion-close',
-        title: 'Hide the toolbar',
-        body: 'Tucks the toolbar away when you just want to read. Your drawing stays on the page, untouched. Bring the toolbar back any time from the JotLayer icon in Chrome’s toolbar.'
-      },
+      { id: 'toolbar', target: '.drawtion-toolbar', title: t('tourToolbarTitle'), body: t('tourToolbarBody') },
+      { id: 'pen', target: '#drawtion-pen', title: t('tourPenTitle'), body: t('tourPenBody') },
+      { id: 'arrow', target: '#drawtion-arrow', title: t('tourArrowTitle'), body: t('tourArrowBody') },
+      { id: 'eraser', target: '#drawtion-eraser', title: t('tourEraserTitle'), body: t('tourEraserBody') },
+      { id: 'text', target: '#drawtion-text', title: t('tourTextTitle'), body: t('tourTextBody') },
+      { id: 'rectangle', target: '#drawtion-rectangle', title: t('tourRectangleTitle'), body: t('tourRectangleBody') },
+      { id: 'highlighter', target: '#drawtion-highlighter', title: t('tourHighlighterTitle'), body: t('tourHighlighterBody') },
+      { id: 'board', target: '#drawtion-board', title: t('tourBoardTitle'), body: t('tourBoardBody') },
+      { id: 'share', target: '#drawtion-share', title: t('tourShareTitle'), body: t('tourShareBody') },
+      { id: 'clear', target: '#drawtion-clear', title: t('tourClearTitle'), body: t('tourClearBody') },
+      { id: 'close', target: '#drawtion-close', title: t('tourHideTitle'), body: t('tourHideBody') },
       {
         id: 'finish',
         target: null,
-        title: 'That’s the tour',
-        body: 'You’ve seen every tool in the bar. Pick one and start marking up this page. Everything you draw is saved to it automatically and will be waiting when you come back. Need a refresher? Replay this tour any time from the JotLayer icon in Chrome’s toolbar.',
-        next: 'Start drawing',
-        skip: 'Back'
+        title: t('tourFinishTitle'),
+        body: t('tourFinishBody'),
+        next: t('tourFinishCta'),
+        skip: t('tourBack')
       }
     ];
   }
@@ -235,7 +182,7 @@ class DrawtionTour {
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
         </div>
-        <button class="drawtion-tour-close" type="button" aria-label="Close tour">
+        <button class="drawtion-tour-close" type="button" aria-label="${window.jlText('tourClose')}">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
         </button>
@@ -285,9 +232,9 @@ class DrawtionTour {
     n.card.classList.toggle('drawtion-tour-card--finish', step.id === 'finish');
     n.title.textContent = step.title;
     n.text.textContent = step.body;
-    n.count.textContent = `Step ${this.index + 1} of ${steps.length}`;
-    n.primary.textContent = step.next || 'Next';
-    n.ghost.textContent = step.skip || 'Back';
+    n.count.textContent = window.jlText('tourStep', [String(this.index + 1), String(steps.length)]);
+    n.primary.textContent = step.next || window.jlText('tourNext');
+    n.ghost.textContent = step.skip || window.jlText('tourBack');
     n.ghost.style.visibility = this.index === 0 || this.nextIndex(this.index, -1) !== null
       ? 'visible'
       : 'hidden';

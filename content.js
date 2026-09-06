@@ -165,6 +165,13 @@ class Drawtion {
       this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
     };
 
+    // styles.css renders the empty-text-box placeholder from this property,
+    // since CSS content cannot call chrome.i18n itself.
+    document.documentElement.style.setProperty(
+      '--jl-textbox-placeholder',
+      JSON.stringify(window.jlText('textPlaceholder'))
+    );
+
     this.createCanvas();
     this.createToolbar();
     this.createDropdown();
@@ -302,8 +309,8 @@ class Drawtion {
     prompt.innerHTML = `
       <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
       <h2>JotLayer</h2>
-      <p>Sign in to start drawing on your Notion pages and sync across devices</p>
-      <button class="drawtion-login-btn">Sign In with Google</button>
+      <p>${window.jlText('loginBody')}</p>
+      <button class="drawtion-login-btn">${window.jlText('loginButton')}</button>
     `;
 
     // Add click handler
@@ -311,7 +318,7 @@ class Drawtion {
     loginBtn.addEventListener('click', async () => {
       // Disable button and show loading state
       loginBtn.disabled = true;
-      loginBtn.textContent = 'Signing in...';
+      loginBtn.textContent = window.jlText('loginSigningIn');
 
       try {
         // Trigger sign-in flow via background script
@@ -329,13 +336,13 @@ class Drawtion {
         } else {
           // Sign-in failed - show error
           loginBtn.disabled = false;
-          loginBtn.textContent = 'Sign In Failed - Try Again';
+          loginBtn.textContent = window.jlText('loginFailed');
           console.error('Sign-in error:', response.error);
         }
       } catch (error) {
         console.error('Sign-in error:', error);
         loginBtn.disabled = false;
-        loginBtn.textContent = 'Sign In with Google';
+        loginBtn.textContent = window.jlText('loginButton');
       }
     });
 
@@ -358,11 +365,11 @@ class Drawtion {
     prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
     prompt.innerHTML = `
       <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
-      <h2>Page Limit Reached</h2>
-      <p class="drawtion-usage-text">You've used <strong>${canDrawResult.page_count}/${canDrawResult.page_limit}</strong> pages on the free plan.</p>
-      <p>Upgrade to Pro for unlimited pages and sync across all your devices.</p>
-      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
-      <button class="drawtion-dismiss-btn">Maybe Later</button>
+      <h2>${window.jlText('upgradeTitle')}</h2>
+      <p class="drawtion-usage-text">${window.jlText('upgradeUsage', ['<strong>' + canDrawResult.page_count + '/' + canDrawResult.page_limit + '</strong>'])}</p>
+      <p>${window.jlText('upgradeBody')}</p>
+      <button class="drawtion-upgrade-btn">${window.jlText('upgradeCta')}</button>
+      <button class="drawtion-dismiss-btn">${window.jlText('upgradeLater')}</button>
     `;
 
     // Add click handlers
@@ -395,11 +402,11 @@ class Drawtion {
     prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
     prompt.innerHTML = `
       <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
-      <h2>Unlock ${featureName}</h2>
-      <p>The ${featureName} is available exclusively on the Pro plan.</p>
-      <p>Upgrade to Pro to access all advanced tools and sync across devices.</p>
-      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
-      <button class="drawtion-dismiss-btn">Maybe Later</button>
+      <h2>${window.jlText('featureLockedTitle')}</h2>
+      <p>${window.jlText('featureLockedBody', [featureName])}</p>
+      <p>${window.jlText('featureLockedBody2')}</p>
+      <button class="drawtion-upgrade-btn">${window.jlText('upgradeCta')}</button>
+      <button class="drawtion-dismiss-btn">${window.jlText('upgradeLater')}</button>
     `;
 
     const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
@@ -468,7 +475,7 @@ class Drawtion {
         `;
 
         banner.innerHTML = `
-          <span>Drawings not synced on Free Plan</span>
+          <span>${window.jlText('bannerFreePlan')}</span>
           <button style="
             background: #FFD700;
             color: black;
@@ -478,7 +485,7 @@ class Drawtion {
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-          ">Upgrade</button>
+          ">${window.jlText('bannerUpgrade')}</button>
           <button class="drawtion-banner-close" style="
             background: transparent;
             border: none;
@@ -551,7 +558,7 @@ class Drawtion {
       `;
 
       banner.innerHTML = `
-        <span>New to JotLayer? Read our guide.</span>
+        <span>${window.jlText('bannerWelcome')}</span>
         <button style="
           background: #6366f1; /* Indigo brand color */
           color: white;
@@ -561,7 +568,7 @@ class Drawtion {
           font-size: 12px;
           font-weight: 600;
           cursor: pointer;
-        ">Read Guide</button>
+        ">${window.jlText('bannerReadGuide')}</button>
         <button class="drawtion-banner-close" style="
           background: transparent;
           border: none;
@@ -667,7 +674,7 @@ class Drawtion {
           `;
 
           banner.innerHTML = `
-            <span>Enjoying JotLayer? Please rate us!</span>
+            <span>${window.jlText('bannerRate')}</span>
             <button style="
               background: #FFD700;
               color: black;
@@ -677,7 +684,7 @@ class Drawtion {
               font-size: 12px;
               font-weight: 600;
               cursor: pointer;
-            ">Rate Us</button>
+            ">${window.jlText('bannerRateCta')}</button>
             <button class="drawtion-rate-close" style="
               background: transparent;
               border: none;
@@ -730,37 +737,37 @@ class Drawtion {
     this.toolbar.className = 'drawtion-toolbar';
     this.toolbar.style.zIndex = '100000';
     this.toolbar.innerHTML = `
-      <button id="drawtion-pen" title="Pen Settings">
+      <button id="drawtion-pen" title="${window.jlText('toolPen')}">
         <svg viewBox="0 0 24 24">
           <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/>
           <path d="M13.5 6.5l4 4"/>
         </svg>
       </button>
-      <button id="drawtion-arrow" title="Arrow Tool">
+      <button id="drawtion-arrow" title="${window.jlText('toolArrow')}">
         <svg viewBox="0 0 24 24">
           <path d="M4 12h15"/>
           <path d="M13 6l6 6-6 6"/>
         </svg>
       </button>
-      <button id="drawtion-eraser" title="Eraser">
+      <button id="drawtion-eraser" title="${window.jlText('toolEraser')}">
         <svg viewBox="0 0 24 24">
           <path d="M19 20H8.5l-4.21-4.3a1 1 0 0 1 0-1.41l10-10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41L11.5 20"/>
           <path d="M18 13.3l-6.3-6.3"/>
         </svg>
       </button>
-      <button id="drawtion-text" title="Text Tool">
+      <button id="drawtion-text" title="${window.jlText('toolText')}">
         <svg viewBox="0 0 24 24">
           <path d="M5 7V5h14v2"/>
           <path d="M12 5v14"/>
           <path d="M9 19h6"/>
         </svg>
       </button>
-      <button id="drawtion-rectangle" title="Rectangle Tool">
+      <button id="drawtion-rectangle" title="${window.jlText('toolRectangle')}">
         <svg viewBox="0 0 24 24">
           <rect x="4" y="6" width="16" height="12" rx="2"/>
         </svg>
       </button>
-      <button id="drawtion-highlighter" title="Highlighter">
+      <button id="drawtion-highlighter" title="${window.jlText('toolHighlighter')}">
         <svg viewBox="0 0 24 24">
           <path d="M15.8 3.2l5 5-6.6 6.6-5-5z"/>
           <path d="M9.2 9.8L5.8 13.2V17h3.8l3.4-3.4"/>
@@ -768,13 +775,13 @@ class Drawtion {
         </svg>
       </button>
       <div class="drawtion-toolbar-sep"></div>
-      <button id="drawtion-board" title="Insert a drawing board into the page">
+      <button id="drawtion-board" title="${window.jlText('toolBoard')}">
         <svg viewBox="0 0 24 24">
           <rect x="3" y="4" width="18" height="16" rx="2.5"/>
           <path d="M7 14.5c1.6-2.8 2.7.9 4.3-1.9s2.7.9 4.3-1.9"/>
         </svg>
       </button>
-      <button id="drawtion-share" title="Share">
+      <button id="drawtion-share" title="${window.jlText('toolShare')}">
         <svg viewBox="0 0 24 24">
           <circle cx="6" cy="12" r="2.5"/>
           <circle cx="18" cy="6" r="2.5"/>
@@ -783,7 +790,7 @@ class Drawtion {
           <path d="M8.3 13.2l7.4 3.6"/>
         </svg>
       </button>
-      <button id="drawtion-clear" title="Clear All Drawings">
+      <button id="drawtion-clear" title="${window.jlText('toolClear')}">
         <svg viewBox="0 0 24 24">
           <path d="M4 7h16"/>
           <path d="M10 11v6"/>
@@ -793,7 +800,7 @@ class Drawtion {
         </svg>
       </button>
       <div class="drawtion-toolbar-sep"></div>
-      <button id="drawtion-close" title="Close Toolbar">
+      <button id="drawtion-close" title="${window.jlText('toolCloseToolbar')}">
         <svg viewBox="0 0 24 24">
           <path d="M6.5 6.5l11 11"/>
           <path d="M17.5 6.5l-11 11"/>
@@ -811,36 +818,36 @@ class Drawtion {
     this.dropdown.style.zIndex = '100000';
     this.dropdown.innerHTML = `
       <div class="drawtion-dropdown-section">
-        <div class="drawtion-dropdown-label">Color</div>
+        <div class="drawtion-dropdown-label">${window.jlText('panelColor')}</div>
         <div class="drawtion-palette">
           ${this.presetColors.map(color => `
             <button class="drawtion-palette-color" data-color="${color}" style="background:${color}"></button>
           `).join('')}
         </div>
         <label class="drawtion-custom-color">
-          <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="Custom Color">
-          <span>Custom</span>
+          <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="${window.jlText('panelCustomColorTitle')}">
+          <span>${window.jlText('panelCustom')}</span>
         </label>
       </div>
       <div class="drawtion-fill-style-section" style="display: none;">
-        <div class="drawtion-fill-style-label">Fill style</div>
+        <div class="drawtion-fill-style-label">${window.jlText('panelFillStyle')}</div>
         <div class="drawtion-fill-options">
           <label class="drawtion-fill-option">
             <input type="radio" name="drawtion-fill-style" value="outline" checked>
-            <span>Border</span>
+            <span>${window.jlText('panelFillBorder')}</span>
           </label>
           <label class="drawtion-fill-option">
             <input type="radio" name="drawtion-fill-style" value="solid">
-            <span>Solid</span>
+            <span>${window.jlText('panelFillSolid')}</span>
           </label>
         </div>
       </div>
       <div class="drawtion-thickness-section">
-        <div class="drawtion-thickness-label">Thickness</div>
-        <input type="range" id="drawtion-width" class="drawtion-width-slider" min="1" max="40" value="${this.currentPenWidth}" title="Pen/Eraser Width">
+        <div class="drawtion-thickness-label">${window.jlText('panelThickness')}</div>
+        <input type="range" id="drawtion-width" class="drawtion-width-slider" min="1" max="40" value="${this.currentPenWidth}" title="${window.jlText('panelWidthTitle')}">
         <div class="drawtion-thickness-labels">
-          <span>Thin</span>
-          <span>Thick</span>
+          <span>${window.jlText('panelThin')}</span>
+          <span>${window.jlText('panelThick')}</span>
         </div>
       </div>
     `;
@@ -861,8 +868,8 @@ class Drawtion {
           <path d="M9 17h4"/>
         </svg>
         <div class="drawtion-share-option-text">
-          <div class="drawtion-share-option-title">Export page as PDF</div>
-          <div class="drawtion-share-option-desc">Full page with your sketch</div>
+          <div class="drawtion-share-option-title">${window.jlText('sharePdfTitle')}</div>
+          <div class="drawtion-share-option-desc">${window.jlText('sharePdfDesc')}</div>
         </div>
       </button>
       <button class="drawtion-share-option" id="drawtion-share-image" type="button">
@@ -872,8 +879,8 @@ class Drawtion {
           <path d="M21 16l-5-5-9 8"/>
         </svg>
         <div class="drawtion-share-option-text">
-          <div class="drawtion-share-option-title">Save viewport as image</div>
-          <div class="drawtion-share-option-desc">PNG of the visible sketch area</div>
+          <div class="drawtion-share-option-title">${window.jlText('shareImageTitle')}</div>
+          <div class="drawtion-share-option-desc">${window.jlText('shareImageDesc')}</div>
         </div>
       </button>
     `;
@@ -987,7 +994,7 @@ class Drawtion {
       // FEATURE GATE: Check if user is Pro
       const status = await this.supabaseHelper.getSubscriptionStatus();
       if (status.success && !status.data.is_pro) {
-        this.showFeatureLockedPrompt('Arrow Tool');
+        this.showFeatureLockedPrompt(window.jlText('toolArrow'));
         return;
       }
 
@@ -1152,7 +1159,7 @@ class Drawtion {
       // FEATURE GATE: Check if user is Pro
       const status = await this.supabaseHelper.getSubscriptionStatus();
       if (status.success && !status.data.is_pro) {
-        this.showFeatureLockedPrompt('Rectangle Tool');
+        this.showFeatureLockedPrompt(window.jlText('toolRectangle'));
         return;
       }
 
@@ -1316,7 +1323,7 @@ class Drawtion {
 
     // Clear button with confirmation
     clearButton.addEventListener('click', () => {
-      if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
+      if (confirm(window.jlText('confirmClear'))) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.clearTextBoxes();
         this.clearRectangles(); // Clear rectangles
@@ -1879,7 +1886,7 @@ class Drawtion {
     const textBox = document.createElement('div');
     textBox.className = 'drawtion-textbox';
     textBox.contentEditable = 'true';
-    textBox.textContent = 'Type here...';
+    textBox.textContent = window.jlText('textPlaceholder');
     textBox.style.color = this.currentColor; // Apply selected color
 
     // Store text box data
@@ -1899,7 +1906,7 @@ class Drawtion {
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete';
     deleteBtn.innerHTML = '×';
-    deleteBtn.title = 'Delete text box';
+    deleteBtn.title = window.jlText('handleDeleteText');
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // prevent window firewall from eating this
@@ -2544,7 +2551,7 @@ class Drawtion {
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Add UI element class
         deleteBtn.innerHTML = '×';
-        deleteBtn.title = 'Delete text box';
+        deleteBtn.title = window.jlText('handleDeleteText');
         deleteBtn.contentEditable = 'false';
 
         // Use proper pointer event for delete
@@ -2622,7 +2629,7 @@ class Drawtion {
     if (this.inserting) return;
 
     if (!this.embedAppUrl) {
-      this.showToast('JotLayer is not configured (missing app URL).', true);
+      this.showToast(window.jlText('toastNotConfigured'), true);
       return;
     }
 
@@ -2638,7 +2645,7 @@ class Drawtion {
         } else if (res && res.reason === 'auth') {
           this.showLoginPrompt();
         } else {
-          this.showToast('Could not create board. Please try again.', true);
+          this.showToast(window.jlText('toastBoardFailed'), true);
         }
         return;
       }
@@ -2647,7 +2654,7 @@ class Drawtion {
       await this.insertEmbedBlock(embedUrl);
     } catch (e) {
       this.warn('insertBoard failed', e);
-      this.showToast('Could not insert board. Please try again.', true);
+      this.showToast(window.jlText('toastInsertFailed'), true);
     } finally {
       this.inserting = false;
       this.setBoardButtonBusy(false);
@@ -2697,7 +2704,7 @@ class Drawtion {
       );
       this.dispatchClick(embedBtn);
 
-      this.showToast('Drawing board inserted ✏️');
+      this.showToast(window.jlText('toastBoardInserted'));
     } catch (e) {
       this.warn('Embed automation failed; using clipboard fallback', e);
       await this.clipboardFallback(url);
@@ -2707,10 +2714,10 @@ class Drawtion {
   async clipboardFallback(url) {
     try {
       await navigator.clipboard.writeText(url);
-      this.showToast('Board link copied — press ⌘/Ctrl+V on a Notion line, then choose "Create embed".', false, 7000);
+      this.showToast(window.jlText('toastClipboard'), false, 7000);
     } catch (_) {
       // Last resort: surface the URL so it's never lost.
-      this.showToast('Board created. Copy this link and embed it:\n' + url, false, 12000);
+      this.showToast(window.jlText('toastBoardManual') + '\n' + url, false, 12000);
     }
   }
 
@@ -2962,7 +2969,7 @@ class Drawtion {
         <path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>
       </svg>
     `;
-    moveHandle.title = 'Move text box';
+    moveHandle.title = window.jlText('handleMoveText');
 
     let isDragging = false;
     let startX, startY, initialLeft, initialTop;
@@ -3215,7 +3222,7 @@ class Drawtion {
             <path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>
         </svg>
         `;
-    moveHandle.title = 'Move rectangle';
+    moveHandle.title = window.jlText('handleMoveRect');
 
     let isDragging = false;
     let startX, startY, initialLeft, initialTop;
@@ -3276,7 +3283,7 @@ class Drawtion {
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Reuse style
     deleteBtn.innerHTML = '×';
-    deleteBtn.title = 'Delete rectangle';
+    deleteBtn.title = window.jlText('handleDeleteRect');
 
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();

@@ -5,7 +5,23 @@ const log = (...args) => {
         console.log(...args);
     }
 };
+// Chrome does not substitute __MSG_*__ inside HTML, so the popup's markup is
+// annotated with data-i18n attributes and filled in here.
+function localizePopup() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = window.jlText(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+        const arg = el.dataset.i18nArg;
+        el.title = window.jlText(el.dataset.i18nTitle, arg ? [arg] : undefined);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        el.placeholder = window.jlText(el.dataset.i18nPlaceholder);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+    localizePopup();
     const loadingState = document.getElementById('loading-state');
     const signedOutState = document.getElementById('signed-out-state');
     const signedInState = document.getElementById('signed-in-state');
@@ -50,24 +66,24 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (is_pro) {
                     // Pro or Lifetime user
                     if (subscription_status === 'lifetime') {
-                        subscriptionBadge.textContent = 'Lifetime';
+                        subscriptionBadge.textContent = window.jlText('popupBadgeLifetime');
                         subscriptionBadge.classList.remove('free', 'pro');
                         subscriptionBadge.classList.add('lifetime');
                     } else {
-                        subscriptionBadge.textContent = 'Pro';
+                        subscriptionBadge.textContent = window.jlText('popupBadgePro');
                         subscriptionBadge.classList.remove('free', 'lifetime');
                         subscriptionBadge.classList.add('pro');
                     }
-                    usageText.textContent = 'Unlimited pages & boards';
+                    usageText.textContent = window.jlText('popupUnlimited');
                     usageFill.style.width = '100%';
                     usageFill.classList.add('pro');
                     upgradeBtn.style.display = 'none';
                 } else {
                     // Free user
-                    subscriptionBadge.textContent = 'Free';
+                    subscriptionBadge.textContent = window.jlText('popupBadgeFree');
                     subscriptionBadge.classList.remove('pro', 'lifetime');
                     subscriptionBadge.classList.add('free');
-                    usageText.textContent = `${page_count}/${page_limit} pages & boards used`;
+                    usageText.textContent = window.jlText('popupUsage', [String(page_count), String(page_limit)]);
                     const percentage = Math.min((page_count / page_limit) * 100, 100);
                     usageFill.style.width = `${percentage}%`;
                     usageFill.classList.remove('pro');
@@ -113,7 +129,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (error) {
             console.error('Error checking auth:', error);
-            errorText.textContent = 'Failed to check authentication status';
+            errorText.textContent = window.jlText('popupErrorAuth');
             showState(errorState);
         }
     }
@@ -133,7 +149,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (error) {
             console.error('Error signing in:', error);
-            errorText.textContent = 'Failed to sign in. Please try again.';
+            errorText.textContent = window.jlText('popupErrorSignIn');
             showState(errorState);
         }
     });
@@ -147,7 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             showState(signedOutState);
         } catch (error) {
             console.error('Error signing out:', error);
-            errorText.textContent = 'Failed to sign out';
+            errorText.textContent = window.jlText('popupErrorSignOut');
             showState(errorState);
         }
     });
@@ -164,7 +180,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshBtn.addEventListener('click', async () => {
         // Show loading state
         refreshBtn.classList.add('spinning');
-        usageText.textContent = 'Refreshing...';
+        usageText.textContent = window.jlText('popupRefreshing');
 
         try {
             // Force refresh from server (bypass cache)
@@ -200,10 +216,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 window.close();
                 return;
             }
-            tourBtn.textContent = (response && response.error) || 'Open a Notion page first';
+            tourBtn.textContent = (response && response.error) || window.jlText('popupOpenNotion');
         } catch (error) {
             console.error('Error starting tour:', error);
-            tourBtn.textContent = 'Open a Notion page first';
+            tourBtn.textContent = window.jlText('popupOpenNotion');
         }
         setTimeout(() => { tourBtn.innerHTML = original; }, 2200);
     });
@@ -220,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         feedbackMessage.value = '';
         starInputs.forEach(input => input.checked = false);
         submitFeedbackBtn.disabled = true;
-        submitFeedbackBtn.textContent = 'Submit';
+        submitFeedbackBtn.textContent = window.jlText('rateSubmit');
     }
 
     // Toggle submit button based on validation
@@ -263,7 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Show loading state on button
         submitFeedbackBtn.disabled = true;
-        submitFeedbackBtn.textContent = 'Sending...';
+        submitFeedbackBtn.textContent = window.jlText('popupSending');
 
         try {
             const response = await chrome.runtime.sendMessage({
@@ -274,7 +290,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (chrome.runtime.lastError || !response) {
                 console.error('Connection error:', chrome.runtime.lastError);
-                submitFeedbackBtn.textContent = 'Reload Extension Needed';
+                submitFeedbackBtn.textContent = window.jlText('popupReloadNeeded');
                 submitFeedbackBtn.style.background = '#e53935';
                 submitFeedbackBtn.disabled = false;
 
@@ -284,7 +300,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 errorMsg.style.fontSize = '12px';
                 errorMsg.style.marginTop = '8px';
                 errorMsg.style.textAlign = 'center';
-                errorMsg.textContent = 'Please go to chrome://extensions and reload Drawtion.';
+                errorMsg.textContent = window.jlText('popupReloadHint');
 
                 // Avoid duplicates
                 const existingErr = document.querySelector('.feedback-error-msg');
@@ -297,7 +313,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (response.success) {
                 // Show success feedback
-                submitFeedbackBtn.textContent = 'Sent!';
+                submitFeedbackBtn.textContent = window.jlText('popupSent');
                 submitFeedbackBtn.style.background = '#4caf50';
 
                 setTimeout(() => {
@@ -305,13 +321,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                     submitFeedbackBtn.style.background = ''; // Reset color
                 }, 1000);
             } else {
-                submitFeedbackBtn.textContent = 'Failed';
+                submitFeedbackBtn.textContent = window.jlText('popupFailed');
                 submitFeedbackBtn.disabled = false;
                 console.error('Feedback error:', response.error);
             }
         } catch (error) {
             console.error('Error submitting feedback:', error);
-            submitFeedbackBtn.textContent = 'Error';
+            submitFeedbackBtn.textContent = window.jlText('popupError');
             submitFeedbackBtn.disabled = false;
         }
     });

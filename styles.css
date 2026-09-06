@@ -62,7 +62,8 @@
 }
 
 .drawtion-textbox:empty:before {
-  content: 'Type here...';
+  /* Set by content.js from the active locale; the literal is only a fallback. */
+  content: var(--jl-textbox-placeholder, "Type here...");
   color: #94a3b8;
 }
 

@@ -6,6 +6,7 @@ import type {
   BinaryFiles,
 } from "@excalidraw/excalidraw/types/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/types/element/types";
+import { t } from "./i18n";
 
 const EDGE_BASE = import.meta.env.VITE_EDGE_BASE as string; // e.g. https://<ref>.supabase.co/functions/v1
 const SAVE_DEBOUNCE_MS = 3000;
@@ -145,12 +146,12 @@ export default function App() {
 
 function StatusBadge({ status }: { status: Status }) {
   const label: Record<Status, string> = {
-    loading: "Loading…",
+    loading: t.boardLoading,
     ready: "",
-    saving: "Saving…",
-    saved: "Saved",
-    error: "Save failed",
-    readonly: "Read only",
+    saving: t.boardSaving,
+    saved: t.boardSaved,
+    error: t.boardSaveFailed,
+    readonly: t.boardReadOnly,
   };
   if (!label[status]) return null;
   return (

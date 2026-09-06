@@ -35,6 +35,7 @@
       ],
       "js": [
         "config.js",
+        "i18n.js",
         "supabase-helper.js",
         "onboarding.js",
         "rate-prompt.js",

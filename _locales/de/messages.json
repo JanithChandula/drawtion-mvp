@@ -4,5 +4,427 @@
     },
     "extensionDescription": {
         "message": "Notion-Zeichentool, bei dem Tinte mit der Seite scrollt. Handschrift, Anmerkungen und Skizzen auf Notion. Als PDF/PNG exportieren."
+    },
+    "tourStep": {
+        "message": "Schritt $CURRENT$ von $TOTAL$",
+        "placeholders": {
+            "current": {
+                "content": "$1",
+                "example": "3"
+            },
+            "total": {
+                "content": "$2",
+                "example": "13"
+            }
+        }
+    },
+    "tourNext": {
+        "message": "Weiter"
+    },
+    "tourBack": {
+        "message": "Zurück"
+    },
+    "tourSkip": {
+        "message": "Überspringen"
+    },
+    "tourClose": {
+        "message": "Tour schließen"
+    },
+    "tourWelcomeTitle": {
+        "message": "Willkommen bei JotLayer"
+    },
+    "tourWelcomeBody": {
+        "message": "Zeichnen, markieren und kommentieren Sie direkt auf Ihren Notion-Seiten, und fügen Sie ganze Zeichenflächen ein, wenn Sie mehr Platz brauchen. Hier ist eine kurze Tour durch die Symbolleiste."
+    },
+    "tourWelcomeCta": {
+        "message": "Zeig es mir"
+    },
+    "tourToolbarTitle": {
+        "message": "Ihre Symbolleiste"
+    },
+    "tourToolbarBody": {
+        "message": "Diese schwebende Leiste ist auf jeder Notion-Seite dabei. Ziehen Sie sie am Hintergrund an eine beliebige Stelle; die Schaltflächen bleiben klickbar. Alles, was Sie zeichnen, wird zu dieser Seite gespeichert und ist wieder da, wenn Sie zurückkommen."
+    },
+    "tourPenTitle": {
+        "message": "Stift"
+    },
+    "tourPenBody": {
+        "message": "Freihandzeichnen. Ein Klick startet das Zeichnen und öffnet das Einstellungsfeld: 25 voreingestellte Farben, eine eigene Farbauswahl und einen Regler für die Strichstärke. Die hier gewählte Farbe gilt auch für Pfeil und Text."
+    },
+    "tourArrowTitle": {
+        "message": "Pfeil"
+    },
+    "tourArrowBody": {
+        "message": "Klicken und ziehen Sie, um einen geraden Pfeil zu zeichnen; die Spitze landet dort, wo Sie loslassen. Er übernimmt Farbe und Stärke des Stifts, stellen Sie diese also vorher ein, wenn Sie eine kräftigere Linie möchten."
+    },
+    "tourEraserTitle": {
+        "message": "Radierer"
+    },
+    "tourEraserBody": {
+        "message": "Entfernt Striche von Stift, Pfeil und Textmarker überall dort, wo Sie ziehen. Der Regler bestimmt die Breite des Radierers, und der Farbbereich wird ausgeblendet, solange er aktiv ist. Textfelder und Rechtecke bleiben unberührt. Diese haben ihre eigene Löschschaltfläche."
+    },
+    "tourTextTitle": {
+        "message": "Text"
+    },
+    "tourTextBody": {
+        "message": "Klicken Sie an eine beliebige Stelle der Seite, um ein Textfeld einzufügen und loszuschreiben. Beim Überfahren erscheinen ein blauer Griff zum Verschieben und ein rotes ×, um es zu löschen. Der Text übernimmt die im Feld gewählte Farbe."
+    },
+    "tourRectangleTitle": {
+        "message": "Rechteck"
+    },
+    "tourRectangleBody": {
+        "message": "Ziehen Sie ein Rechteck auf, um einen Teil der Seite einzurahmen. Im Feld erscheint die Wahl des Füllstils: Rahmen für eine Umrandung, Gefüllt für eine volle Fläche. Beim Überfahren eines fertigen Rechtecks erscheinen Eckgriffe zum Ändern der Größe, ein Griff zum Verschieben und ein × zum Entfernen."
+    },
+    "tourHighlighterTitle": {
+        "message": "Textmarker"
+    },
+    "tourHighlighterBody": {
+        "message": "Ein breiter, durchscheinender Strich, um Text hervorzuheben, ohne ihn zu verdecken. Er merkt sich seine eigene Stärke unabhängig vom Stift, sodass beim Wechseln beide Strichbreiten erhalten bleiben."
+    },
+    "tourBoardTitle": {
+        "message": "Zeichenfläche"
+    },
+    "tourBoardBody": {
+        "message": "Die zweite Art zu zeichnen. Damit wird eine vollständige Excalidraw-Fläche erstellt und als natives Notion-Embed in die Seite eingefügt, mit richtig Platz für Formen, Pfeile, Text und Bilder. Die Fläche speichert sich selbst, sodass alle, die die Seite öffnen können, die aktuelle Version sehen."
+    },
+    "tourShareTitle": {
+        "message": "Teilen und exportieren"
+    },
+    "tourShareBody": {
+        "message": "Zwei Wege, Ihre Arbeit herauszubekommen. „Seite als PDF exportieren“ druckt die ganze Notion-Seite mit Ihrer Zeichnung darüber; „Ansicht als Bild speichern“ nimmt ein PNG von genau dem auf, was gerade auf dem Bildschirm zu sehen ist."
+    },
+    "tourClearTitle": {
+        "message": "Seite leeren"
+    },
+    "tourClearBody": {
+        "message": "Löscht jeden Strich, jedes Textfeld und jedes Rechteck auf dieser Seite sowie die gespeicherte Kopie. Sie werden vorher gefragt, aber es lässt sich nicht rückgängig machen. Nehmen Sie den Radierer, wenn nur ein Teil verschwinden soll."
+    },
+    "tourHideTitle": {
+        "message": "Symbolleiste ausblenden"
+    },
+    "tourHideBody": {
+        "message": "Blendet die Symbolleiste aus, wenn Sie nur lesen möchten. Ihre Zeichnung bleibt unverändert auf der Seite. Holen Sie die Leiste jederzeit über das JotLayer-Symbol in der Chrome-Symbolleiste zurück."
+    },
+    "tourFinishTitle": {
+        "message": "Das war die Tour"
+    },
+    "tourFinishBody": {
+        "message": "Sie kennen jetzt jedes Werkzeug der Leiste. Wählen Sie eines und legen Sie auf dieser Seite los. Alles, was Sie zeichnen, wird automatisch gespeichert und wartet auf Sie, wenn Sie zurückkommen. Noch einmal ansehen? Starten Sie diese Tour jederzeit über das JotLayer-Symbol in der Chrome-Symbolleiste."
+    },
+    "tourFinishCta": {
+        "message": "Loszeichnen"
+    },
+    "rateDialogLabel": {
+        "message": "JotLayer bewerten"
+    },
+    "rateTitle": {
+        "message": "Wie würden Sie JotLayer bewerten?"
+    },
+    "rateBody": {
+        "message": "Ihre Bewertung ist uns wichtig. Sie ist der wichtigste Weg, über den andere JotLayer finden. Beim Absenden öffnet sich der Chrome Web Store, damit Sie sie dort veröffentlichen können."
+    },
+    "rateSubmit": {
+        "message": "Absenden"
+    },
+    "rateSubmitting": {
+        "message": "Danke!"
+    },
+    "rateClose": {
+        "message": "Schließen"
+    },
+    "rateStarsLabel": {
+        "message": "Bewertung"
+    },
+    "rateStarOne": {
+        "message": "1 Stern"
+    },
+    "rateStarMany": {
+        "message": "$COUNT$ Sterne",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "4"
+            }
+        }
+    },
+    "promoTitle": {
+        "message": "Kein Platz mehr am Rand?"
+    },
+    "promoBody": {
+        "message": "SidePDF vergrößert die Seite selbst, sodass Sie überall Platz schaffen und weiterschreiben können. Alles wird zurück ins PDF gespeichert."
+    },
+    "promoCta": {
+        "message": "SidePDF holen"
+    },
+    "promoDismiss": {
+        "message": "Schließen"
+    },
+    "toolPen": {
+        "message": "Stifteinstellungen"
+    },
+    "toolArrow": {
+        "message": "Pfeilwerkzeug"
+    },
+    "toolEraser": {
+        "message": "Radierer"
+    },
+    "toolText": {
+        "message": "Textwerkzeug"
+    },
+    "toolRectangle": {
+        "message": "Rechteckwerkzeug"
+    },
+    "toolHighlighter": {
+        "message": "Textmarker"
+    },
+    "toolBoard": {
+        "message": "Zeichenfläche in die Seite einfügen"
+    },
+    "toolClear": {
+        "message": "Alle Zeichnungen löschen"
+    },
+    "toolShare": {
+        "message": "Teilen"
+    },
+    "toolCloseToolbar": {
+        "message": "Symbolleiste schließen"
+    },
+    "panelColor": {
+        "message": "Farbe"
+    },
+    "panelCustom": {
+        "message": "Eigene"
+    },
+    "panelCustomColorTitle": {
+        "message": "Eigene Farbe"
+    },
+    "panelFillStyle": {
+        "message": "Füllstil"
+    },
+    "panelFillBorder": {
+        "message": "Rahmen"
+    },
+    "panelFillSolid": {
+        "message": "Gefüllt"
+    },
+    "panelThickness": {
+        "message": "Stärke"
+    },
+    "panelThin": {
+        "message": "Dünn"
+    },
+    "panelThick": {
+        "message": "Dick"
+    },
+    "panelWidthTitle": {
+        "message": "Breite von Stift und Radierer"
+    },
+    "sharePdfTitle": {
+        "message": "Seite als PDF exportieren"
+    },
+    "sharePdfDesc": {
+        "message": "Ganze Seite mit Ihrer Zeichnung"
+    },
+    "shareImageTitle": {
+        "message": "Ansicht als Bild speichern"
+    },
+    "shareImageDesc": {
+        "message": "PNG des sichtbaren Bereichs"
+    },
+    "loginBody": {
+        "message": "Melden Sie sich an, um auf Ihren Notion-Seiten zu zeichnen und geräteübergreifend zu synchronisieren"
+    },
+    "loginButton": {
+        "message": "Mit Google anmelden"
+    },
+    "loginSigningIn": {
+        "message": "Anmeldung läuft ..."
+    },
+    "loginFailed": {
+        "message": "Anmeldung fehlgeschlagen. Erneut versuchen"
+    },
+    "upgradeTitle": {
+        "message": "Seitenlimit erreicht"
+    },
+    "upgradeUsage": {
+        "message": "Sie haben $COUNT$ Seiten im kostenlosen Tarif genutzt.",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "5/5"
+            }
+        }
+    },
+    "upgradeBody": {
+        "message": "Steigen Sie auf Pro um für unbegrenzte Seiten und Synchronisierung auf allen Ihren Geräten."
+    },
+    "upgradeCta": {
+        "message": "Auf Pro upgraden"
+    },
+    "upgradeLater": {
+        "message": "Später"
+    },
+    "featureLockedTitle": {
+        "message": "$FEATURE$ freischalten",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody": {
+        "message": "$FEATURE$ ist ausschließlich im Pro-Tarif verfügbar.",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody2": {
+        "message": "Steigen Sie auf Pro um, um alle erweiterten Werkzeuge zu nutzen und geräteübergreifend zu synchronisieren."
+    },
+    "bannerFreePlan": {
+        "message": "Zeichnungen werden im kostenlosen Tarif nicht synchronisiert"
+    },
+    "bannerUpgrade": {
+        "message": "Upgraden"
+    },
+    "bannerWelcome": {
+        "message": "Neu bei JotLayer? Lesen Sie unsere Anleitung."
+    },
+    "bannerReadGuide": {
+        "message": "Anleitung lesen"
+    },
+    "bannerRate": {
+        "message": "Gefällt Ihnen JotLayer? Bewerten Sie uns!"
+    },
+    "bannerRateCta": {
+        "message": "Bewerten"
+    },
+    "confirmClear": {
+        "message": "Möchten Sie wirklich alle Zeichnungen und Textfelder löschen?"
+    },
+    "textPlaceholder": {
+        "message": "Hier tippen ..."
+    },
+    "toastNotConfigured": {
+        "message": "JotLayer ist nicht konfiguriert (App-URL fehlt)."
+    },
+    "toastBoardFailed": {
+        "message": "Zeichenfläche konnte nicht erstellt werden. Bitte erneut versuchen."
+    },
+    "toastInsertFailed": {
+        "message": "Zeichenfläche konnte nicht eingefügt werden. Bitte erneut versuchen."
+    },
+    "toastBoardInserted": {
+        "message": "Zeichenfläche eingefügt"
+    },
+    "toastClipboard": {
+        "message": "Link zur Zeichenfläche kopiert. Fügen Sie ihn in einer Notion-Zeile ein und wählen Sie „Einbettung erstellen“."
+    },
+    "toastBoardManual": {
+        "message": "Zeichenfläche erstellt. Kopieren Sie diesen Link und betten Sie ihn ein:"
+    },
+    "popupLoading": {
+        "message": "Wird geladen ..."
+    },
+    "popupSignInSubtitle": {
+        "message": "Melden Sie sich an, um Ihre Zeichnungen zu synchronisieren"
+    },
+    "popupBadgeFree": {
+        "message": "Kostenlos"
+    },
+    "popupBadgePro": {
+        "message": "Pro"
+    },
+    "popupBadgeLifetime": {
+        "message": "Lebenslang"
+    },
+    "popupRefreshTitle": {
+        "message": "Abo-Status aktualisieren"
+    },
+    "popupTour": {
+        "message": "Zeig es mir"
+    },
+    "popupFeedback": {
+        "message": "Feedback senden"
+    },
+    "popupSignOut": {
+        "message": "Abmelden"
+    },
+    "popupFeedbackQuestion": {
+        "message": "Wie gefällt es Ihnen?"
+    },
+    "popupFeedbackPlaceholder": {
+        "message": "Sagen Sie uns, was Sie denken ..."
+    },
+    "popupCancel": {
+        "message": "Abbrechen"
+    },
+    "popupRetry": {
+        "message": "Erneut versuchen"
+    },
+    "popupUnlimited": {
+        "message": "Unbegrenzte Seiten und Zeichenflächen"
+    },
+    "popupUsage": {
+        "message": "$USED$/$LIMIT$ Seiten und Zeichenflächen genutzt",
+        "placeholders": {
+            "used": {
+                "content": "$1",
+                "example": "3"
+            },
+            "limit": {
+                "content": "$2",
+                "example": "5"
+            }
+        }
+    },
+    "popupRefreshing": {
+        "message": "Wird aktualisiert ..."
+    },
+    "popupSending": {
+        "message": "Wird gesendet ..."
+    },
+    "popupSent": {
+        "message": "Gesendet!"
+    },
+    "popupFailed": {
+        "message": "Fehlgeschlagen"
+    },
+    "popupError": {
+        "message": "Fehler"
+    },
+    "popupReloadNeeded": {
+        "message": "Erweiterung muss neu geladen werden"
+    },
+    "popupReloadHint": {
+        "message": "Bitte öffnen Sie chrome://extensions und laden Sie JotLayer neu."
+    },
+    "popupErrorAuth": {
+        "message": "Anmeldestatus konnte nicht geprüft werden"
+    },
+    "popupErrorSignIn": {
+        "message": "Anmeldung fehlgeschlagen. Bitte erneut versuchen."
+    },
+    "popupErrorSignOut": {
+        "message": "Abmeldung fehlgeschlagen"
+    },
+    "popupOpenNotion": {
+        "message": "Öffnen Sie zuerst eine Notion-Seite"
+    },
+    "handleDeleteText": {
+        "message": "Textfeld löschen"
+    },
+    "handleMoveText": {
+        "message": "Textfeld verschieben"
+    },
+    "handleMoveRect": {
+        "message": "Rechteck verschieben"
+    },
+    "handleDeleteRect": {
+        "message": "Rechteck löschen"
     }
 }

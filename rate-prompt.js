@@ -93,18 +93,18 @@ class DrawtionRatePrompt {
     root.className = 'drawtion-rate';
     root.innerHTML = `
       <div class="drawtion-rate-backdrop"></div>
-      <div class="drawtion-rate-card" role="dialog" aria-modal="true" aria-label="Rate JotLayer">
+      <div class="drawtion-rate-card" role="dialog" aria-modal="true" aria-label="${window.jlText('rateDialogLabel')}">
         <div class="drawtion-rate-art">${DrawtionRatePrompt.ART}</div>
         <div class="drawtion-rate-main">
-          <button class="drawtion-rate-close" type="button" aria-label="Close">
+          <button class="drawtion-rate-close" type="button" aria-label="${window.jlText('rateClose')}">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
           </button>
-          <h2 class="drawtion-rate-title">How would you rate JotLayer?</h2>
-          <p class="drawtion-rate-text">Your review is valuable to us. It is the main way other people find JotLayer. Submitting opens the Chrome Web Store so you can post it.</p>
-          <div class="drawtion-rate-stars" role="radiogroup" aria-label="Rating"></div>
+          <h2 class="drawtion-rate-title">${window.jlText('rateTitle')}</h2>
+          <p class="drawtion-rate-text">${window.jlText('rateBody')}</p>
+          <div class="drawtion-rate-stars" role="radiogroup" aria-label="${window.jlText('rateStarsLabel')}"></div>
           <div class="drawtion-rate-actions">
-            <button class="drawtion-rate-btn drawtion-rate-btn--primary" type="button" disabled>Submit</button>
+            <button class="drawtion-rate-btn drawtion-rate-btn--primary" type="button" disabled>${window.jlText('rateSubmit')}</button>
           </div>
         </div>
       </div>
@@ -136,7 +136,9 @@ class DrawtionRatePrompt {
       star.dataset.value = String(value);
       star.setAttribute('role', 'radio');
       star.setAttribute('aria-checked', 'false');
-      star.setAttribute('aria-label', `${value} star${value === 1 ? '' : 's'}`);
+      star.setAttribute('aria-label', value === 1
+        ? window.jlText('rateStarOne')
+        : window.jlText('rateStarMany', [String(value)]));
       star.innerHTML = `
         <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
           <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.05 1.1-6.5-4.7-4.6 6.5-.95z"/>
@@ -173,7 +175,7 @@ class DrawtionRatePrompt {
 
     const rating = this.rating;
     this.nodes.submit.disabled = true;
-    this.nodes.submit.textContent = 'Thanks!';
+    this.nodes.submit.textContent = window.jlText('rateSubmitting');
 
     // Opened synchronously, while the click's user activation is still live:
     // awaiting the rating send first can get the tab blocked as a popup.
