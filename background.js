@@ -104,7 +104,7 @@ async function fetchUserProfile(userId) {
     }
 }
 
-// Count unique pages user has drawn on
+// Count unique pages the user has drawn on (on-page canvas drawings)
 async function countUserPages(userId) {
     try {
         const { count, error } = await supabaseClient
@@ -121,6 +121,33 @@ async function countUserPages(userId) {
     }
 }
 
+// Count boards the user has created (embedded Excalidraw boards)
+async function countUserBoards(userId) {
+    try {
+        const { count, error } = await supabaseClient
+            .from('boards')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId);
+
+        if (error) throw error;
+
+        return count || 0;
+    } catch (error) {
+        console.error('Error counting user boards:', error);
+        return 0;
+    }
+}
+
+// The free tier has ONE shared quota across both drawing surfaces: pages with
+// an on-page canvas drawing plus embedded boards.
+async function countUserUsage(userId) {
+    const [pages, boards] = await Promise.all([
+        countUserPages(userId),
+        countUserBoards(userId)
+    ]);
+    return pages + boards;
+}
+
 // Refresh subscription cache
 async function refreshSubscriptionCache() {
     try {
@@ -131,10 +158,10 @@ async function refreshSubscriptionCache() {
 
         const userId = sessionData.session.user.id;
 
-        // Fetch profile and page count in parallel
+        // Fetch profile and combined usage count in parallel
         const [profile, pageCount] = await Promise.all([
             fetchUserProfile(userId),
-            countUserPages(userId)
+            countUserUsage(userId)
         ]);
 
         const subscriptionData = {
@@ -182,7 +209,58 @@ async function getSubscriptionStatus() {
     }
 }
 
-// Check if user can draw on a specific page
+// Create a new board for the signed-in user and return its id + capability token.
+// The free-tier board limit is enforced here (server-side) before inserting.
+async function createBoard(pageUrl) {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, reason: 'auth', error: 'Not authenticated' };
+        }
+
+        const userId = sessionData.session.user.id;
+
+        // Free-tier gate: re-check from the DB (not cache) before creating.
+        const profile = await fetchUserProfile(userId);
+        if (!profile.is_pro) {
+            const boardCount = await countUserUsage(userId);
+            if (boardCount >= FREE_TIER_PAGE_LIMIT) {
+                return {
+                    success: false,
+                    reason: 'limit',
+                    page_count: boardCount,
+                    page_limit: FREE_TIER_PAGE_LIMIT
+                };
+            }
+        }
+
+        // Capability token: two UUIDs concatenated (~256 bits of entropy).
+        const editToken = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '');
+
+        const { data, error } = await supabaseClient
+            .from('boards')
+            .insert({
+                user_id: userId,
+                page_url: pageUrl || null,
+                edit_token: editToken,
+                scene: {}
+            })
+            .select('id')
+            .single();
+
+        if (error) throw error;
+
+        // Board count changed; refresh the cached subscription status.
+        await refreshSubscriptionCache();
+
+        return { success: true, boardId: data.id, editToken };
+    } catch (error) {
+        console.error('Error creating board:', error);
+        return { success: false, reason: 'error', error: error.message };
+    }
+}
+
+// Check if user can draw on a specific page (on-page canvas surface)
 async function canDrawOnPage(pageUrl) {
     try {
         const status = await getSubscriptionStatus();
@@ -245,6 +323,147 @@ async function canDrawOnPage(pageUrl) {
     } catch (error) {
         console.error('Error checking if user can draw:', error);
         return { canDraw: true, reason: 'Error - allowing' }; // Fail open
+    }
+}
+
+// Save drawing to Supabase
+async function saveDrawingToSupabase(pageUrl, drawingData) {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, error: 'Not authenticated' };
+        }
+
+        const userId = sessionData.session.user.id;
+
+        // Check if drawing already exists for this page.
+        // Select 'id' and limit(1) to be safe against duplicates.
+        const { data: existingData } = await supabaseClient
+            .from('drawings')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('page_url', pageUrl)
+            .limit(1); // Get any existing match
+
+        const existing = existingData && existingData.length > 0 ? existingData[0] : null;
+
+        let isNewPage = false;
+
+        if (existing) {
+            // Update existing drawing - always allowed
+            const { error: updateError } = await supabaseClient
+                .from('drawings')
+                .update({
+                    drawing_data: drawingData,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', existing.id);
+
+            if (updateError) throw updateError;
+        } else {
+            // NEW PAGE - Server-side validation required!
+            // Check subscription status directly from database (not cache)
+            const profile = await fetchUserProfile(userId);
+
+            if (!profile.is_pro) {
+                // Free user - check the shared page/board limit from database
+                const pageCount = await countUserUsage(userId);
+
+                if (pageCount >= FREE_TIER_PAGE_LIMIT) {
+                    return {
+                        success: false,
+                        error: 'Page limit reached',
+                        page_count: pageCount,
+                        page_limit: FREE_TIER_PAGE_LIMIT
+                    };
+                }
+            }
+
+            // User is Pro OR under the limit - allow insert
+            const { error: insertError } = await supabaseClient
+                .from('drawings')
+                .insert({
+                    user_id: userId,
+                    page_url: pageUrl,
+                    drawing_data: drawingData
+                });
+
+            if (insertError) throw insertError;
+            isNewPage = true;
+        }
+
+        // Refresh subscription cache if this was a new page (updates page count)
+        if (isNewPage) {
+            await refreshSubscriptionCache();
+        }
+
+        return { success: true, isNewPage };
+    } catch (error) {
+        console.error('Error saving drawing to Supabase:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// Load drawing from Supabase
+async function loadDrawingFromSupabase(pageUrl) {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, error: 'Not authenticated' };
+        }
+
+        const userId = sessionData.session.user.id;
+
+        const { data, error } = await supabaseClient
+            .from('drawings')
+            .select('drawing_data, updated_at')
+            .eq('user_id', userId)
+            .eq('page_url', pageUrl)
+            .order('updated_at', { ascending: false }) // Get the latest one
+            .limit(1)
+            .maybeSingle();
+
+        if (error) {
+            if (error.code === 'PGRST116') {
+                // No rows found
+                return { success: true, data: null };
+            }
+            throw error;
+        }
+
+        if (!data) {
+            return { success: true, data: null };
+        }
+
+        return { success: true, data: data.drawing_data, updated_at: data.updated_at };
+    } catch (error) {
+        console.error('Error loading drawing from Supabase:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// Delete drawing from Supabase
+async function deleteDrawingFromSupabase(pageUrl) {
+    try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+            return { success: false, error: 'Not authenticated' };
+        }
+
+        const userId = sessionData.session.user.id;
+
+        const { error } = await supabaseClient
+            .from('drawings')
+            .delete()
+            .eq('user_id', userId)
+            .eq('page_url', pageUrl);
+
+        if (error) throw error;
+
+        return { success: true };
+    } catch (error) {
+        console.error('Error deleting drawing from Supabase:', error);
+        return { success: false, error: error.message };
     }
 }
 
@@ -335,144 +554,6 @@ async function getSession() {
     }
 }
 
-// Save drawing to Supabase
-async function saveDrawingToSupabase(pageUrl, drawingData) {
-    try {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { success: false, error: 'Not authenticated' };
-        }
-
-        const userId = sessionData.session.user.id;
-
-        // Check if drawing already exists for this page
-        // Use maybeSingle() to avoid errors if duplicates exist (though ideally they shouldn't)
-        // Or better yet, just select 'id' and limit(1) to be safe against duplicates
-        const { data: existingData, error: fetchError } = await supabaseClient
-            .from('drawings')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl)
-            .limit(1); // Get any existing match
-
-        const existing = existingData && existingData.length > 0 ? existingData[0] : null;
-
-        let isNewPage = false;
-
-        if (existing) {
-            // Update existing drawing - always allowed
-            const { error: updateError } = await supabaseClient
-                .from('drawings')
-                .update({
-                    drawing_data: drawingData,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', existing.id);
-
-            if (updateError) throw updateError;
-        } else {
-            // NEW PAGE - Server-side validation required!
-            // Check subscription status directly from database (not cache)
-            const profile = await fetchUserProfile(userId);
-
-            if (!profile.is_pro) {
-                // Free user - check page limit from database
-                const pageCount = await countUserPages(userId);
-
-                if (pageCount >= FREE_TIER_PAGE_LIMIT) {
-                    return {
-                        success: false,
-                        error: 'Page limit reached',
-                        page_count: pageCount,
-                        page_limit: FREE_TIER_PAGE_LIMIT
-                    };
-                }
-            }
-
-            // User is Pro OR under the limit - allow insert
-            const { error: insertError } = await supabaseClient
-                .from('drawings')
-                .insert({
-                    user_id: userId,
-                    page_url: pageUrl,
-                    drawing_data: drawingData
-                });
-
-            if (insertError) throw insertError;
-            isNewPage = true;
-        }
-
-        // Refresh subscription cache if this was a new page (updates page count)
-        if (isNewPage) {
-            await refreshSubscriptionCache();
-        }
-
-        return { success: true, isNewPage };
-    } catch (error) {
-        console.error('Error saving drawing to Supabase:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-// Load drawing from Supabase
-async function loadDrawingFromSupabase(pageUrl) {
-    try {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { success: false, error: 'Not authenticated' };
-        }
-
-        const userId = sessionData.session.user.id;
-
-        const { data, error } = await supabaseClient
-            .from('drawings')
-            .select('drawing_data, updated_at')
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl)
-            .order('updated_at', { ascending: false }) // Get the latest one
-            .limit(1)
-            .maybeSingle();
-
-        if (error) {
-            if (error.code === 'PGRST116') {
-                // No rows found
-                return { success: true, data: null };
-            }
-            throw error;
-        }
-
-        return { success: true, data: data.drawing_data, updated_at: data.updated_at };
-    } catch (error) {
-        console.error('Error loading drawing from Supabase:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-// Delete drawing from Supabase
-async function deleteDrawingFromSupabase(pageUrl) {
-    try {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (!sessionData.session) {
-            return { success: false, error: 'Not authenticated' };
-        }
-
-        const userId = sessionData.session.user.id;
-
-        const { error } = await supabaseClient
-            .from('drawings')
-            .delete()
-            .eq('user_id', userId)
-            .eq('page_url', pageUrl);
-
-        if (error) throw error;
-
-        return { success: true };
-    } catch (error) {
-        console.error('Error deleting drawing from Supabase:', error);
-        return { success: false, error: error.message };
-    }
-}
-
 // Submit feedback to Supabase
 async function submitFeedback(rating, message) {
     try {
@@ -523,7 +604,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-
     if (message.action === 'loadDrawing') {
         loadDrawingFromSupabase(message.pageUrl).then(sendResponse);
         return true;
@@ -534,25 +614,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-    if (message.action === 'submitFeedback') {
-        submitFeedback(message.rating, message.message).then(sendResponse);
-        return true;
-    }
-
-    if (message.action === 'getSubscriptionStatus') {
-        getSubscriptionStatus().then(sendResponse);
-        return true;
-    }
-
     if (message.action === 'canDrawOnPage') {
         canDrawOnPage(message.pageUrl).then(sendResponse);
         return true;
     }
 
-    if (message.action === 'refreshSubscription') {
-        refreshSubscriptionCache().then(data => {
-            sendResponse({ success: !!data, data });
-        });
+    if (message.action === 'createBoard') {
+        createBoard(message.pageUrl).then(sendResponse);
         return true;
     }
 
@@ -572,6 +640,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    if (message.action === 'submitFeedback') {
+        submitFeedback(message.rating, message.message).then(sendResponse);
+        return true;
+    }
+
+    if (message.action === 'getSubscriptionStatus') {
+        getSubscriptionStatus().then(sendResponse);
+        return true;
+    }
+
+    if (message.action === 'refreshSubscription') {
+        refreshSubscriptionCache().then(data => {
+            sendResponse({ success: !!data, data });
+        });
+        return true;
+    }
+
     if (message.action === 'toggleToolbar') {
         // Forward to content script
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -579,6 +664,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 chrome.tabs.sendMessage(tabs[0].id, { action: 'toggleToolbar' });
             }
         });
+    }
+
+    if (message.action === 'startTour') {
+        // Replay the onboarding tour in the active Notion tab.
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            const tab = tabs[0];
+            const onNotion = tab?.url && /^https:\/\/(www\.notion\.so|app\.notion\.com)\//.test(tab.url);
+            if (!tab?.id || !onNotion) {
+                sendResponse({ success: false, error: 'Open a Notion page first' });
+                return;
+            }
+            chrome.tabs.sendMessage(tab.id, { action: 'startTour' }, () => {
+                sendResponse({ success: !chrome.runtime.lastError });
+            });
+        });
+        return true;
     }
 
 });

@@ -22,6 +22,8 @@ class SupabaseHelper {
         }
     }
 
+    // --- On-page canvas drawings -------------------------------------------
+
     // Save drawing to Supabase
     async saveDrawing(pageUrl, drawingData) {
         try {
@@ -116,20 +118,6 @@ class SupabaseHelper {
         }
     }
 
-    // Get subscription status (cached)
-    async getSubscriptionStatus() {
-        try {
-            const response = await chrome.runtime.sendMessage({
-                action: 'getSubscriptionStatus'
-            });
-
-            return response;
-        } catch (error) {
-            console.error('Error getting subscription status:', error);
-            return { success: false, error: error.message };
-        }
-    }
-
     // Check if user can draw on a specific page
     async canDrawOnPage(pageUrl) {
         try {
@@ -142,6 +130,43 @@ class SupabaseHelper {
         } catch (error) {
             console.error('Error checking if can draw:', error);
             return { canDraw: true, reason: 'Error - allowing' }; // Fail open
+        }
+    }
+
+    // --- Embedded Excalidraw boards ----------------------------------------
+
+    // Create a new Excalidraw board for the current user.
+    // Returns { success, boardId, editToken } or { success:false, reason }.
+    async createBoard(pageUrl) {
+        try {
+            const isAuth = await this.checkAuthStatus();
+            if (!isAuth) {
+                return { success: false, reason: 'auth', error: 'Not authenticated' };
+            }
+
+            const response = await chrome.runtime.sendMessage({
+                action: 'createBoard',
+                pageUrl: pageUrl
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error creating board:', error);
+            return { success: false, reason: 'error', error: error.message };
+        }
+    }
+
+    // Get subscription status (cached)
+    async getSubscriptionStatus() {
+        try {
+            const response = await chrome.runtime.sendMessage({
+                action: 'getSubscriptionStatus'
+            });
+
+            return response;
+        } catch (error) {
+            console.error('Error getting subscription status:', error);
+            return { success: false, error: error.message };
         }
     }
 

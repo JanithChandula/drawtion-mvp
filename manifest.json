@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "1.0.8",
+  "version": "1.1.1",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "permissions": [
@@ -35,12 +35,19 @@
       ],
       "js": [
         "config.js",
+        "i18n.js",
         "supabase-helper.js",
+        "onboarding.js",
+        "rate-prompt.js",
+        "promo.js",
         "content.js"
       ],
       "css": [
         "styles.css",
-        "login-prompt.css"
+        "login-prompt.css",
+        "onboarding.css",
+        "rate-prompt.css",
+        "promo.css"
       ]
     }
   ],
@@ -51,7 +58,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "icon.png"
+        "icon.png",
+        "sidepdf-con-128.png"
       ],
       "matches": [
         "https://www.notion.so/*",

@@ -4,5 +4,427 @@
     },
     "extensionDescription": {
         "message": "Outil de dessin pour Notion où l'encre défile avec votre page. Écrivez à la main, annotez et dessinez. Exportez en PDF ou PNG."
+    },
+    "tourStep": {
+        "message": "Étape $CURRENT$ sur $TOTAL$",
+        "placeholders": {
+            "current": {
+                "content": "$1",
+                "example": "3"
+            },
+            "total": {
+                "content": "$2",
+                "example": "13"
+            }
+        }
+    },
+    "tourNext": {
+        "message": "Suivant"
+    },
+    "tourBack": {
+        "message": "Retour"
+    },
+    "tourSkip": {
+        "message": "Passer"
+    },
+    "tourClose": {
+        "message": "Fermer la visite"
+    },
+    "tourWelcomeTitle": {
+        "message": "Bienvenue dans JotLayer"
+    },
+    "tourWelcomeBody": {
+        "message": "Dessinez, surlignez et annotez directement sur vos pages Notion, et insérez de véritables tableaux quand il vous faut plus de place. Voici un tour rapide de la barre d'outils."
+    },
+    "tourWelcomeCta": {
+        "message": "Faites-moi visiter"
+    },
+    "tourToolbarTitle": {
+        "message": "Votre barre d'outils"
+    },
+    "tourToolbarBody": {
+        "message": "Cette barre flottante vous suit sur chaque page Notion. Déplacez-la où vous voulez en la saisissant par son fond ; les boutons restent cliquables. Tout ce que vous dessinez est enregistré sur cette page et vous y retrouverez tout à votre retour."
+    },
+    "tourPenTitle": {
+        "message": "Stylo"
+    },
+    "tourPenBody": {
+        "message": "Tracé à main levée. Un clic lance le dessin et ouvre le panneau de réglages : 25 couleurs prédéfinies, un sélecteur de couleur personnalisée et un curseur d'épaisseur. La couleur choisie ici sert aussi à la flèche et au texte."
+    },
+    "tourArrowTitle": {
+        "message": "Flèche"
+    },
+    "tourArrowBody": {
+        "message": "Cliquez et faites glisser pour tracer une flèche droite, la pointe se plaçant là où vous relâchez. Elle reprend la couleur et l'épaisseur du stylo : réglez-les d'abord si vous voulez un trait plus marqué."
+    },
+    "tourEraserTitle": {
+        "message": "Gomme"
+    },
+    "tourEraserBody": {
+        "message": "Efface les tracés du stylo, de la flèche et du surligneur partout où vous passez. Le curseur d'épaisseur devient la largeur de la gomme, et la section des couleurs se masque tant qu'elle est active. Les zones de texte et les rectangles ne sont pas touchés : ils ont leur propre bouton de suppression."
+    },
+    "tourTextTitle": {
+        "message": "Texte"
+    },
+    "tourTextBody": {
+        "message": "Cliquez n'importe où sur la page pour poser une zone de texte et commencer à écrire. Au survol, une poignée bleue permet de la déplacer et une × rouge de la supprimer. Le texte prend la couleur sélectionnée dans le panneau."
+    },
+    "tourRectangleTitle": {
+        "message": "Rectangle"
+    },
+    "tourRectangleBody": {
+        "message": "Faites glisser pour tracer un cadre autour d'une partie de la page. Le panneau propose alors un style de remplissage : Contour pour un simple cadre, Plein pour un bloc rempli. Au survol d'un rectangle terminé, des poignées d'angle permettent de le redimensionner, une poignée de le déplacer et une × de le supprimer."
+    },
+    "tourHighlighterTitle": {
+        "message": "Surligneur"
+    },
+    "tourHighlighterBody": {
+        "message": "Un trait large et translucide pour marquer le texte sans le masquer. Il conserve sa propre épaisseur, indépendante de celle du stylo : vous pouvez donc passer de l'un à l'autre sans perdre aucun des deux réglages."
+    },
+    "tourBoardTitle": {
+        "message": "Tableau de dessin"
+    },
+    "tourBoardBody": {
+        "message": "La deuxième façon de dessiner. Cette action crée un tableau Excalidraw complet et l'insère dans la page sous forme de bloc d'intégration natif Notion, avec un vrai espace de travail pour les formes, les flèches, le texte et les images. Le tableau s'enregistre tout seul : toute personne pouvant ouvrir la page voit la dernière version."
+    },
+    "tourShareTitle": {
+        "message": "Partager et exporter"
+    },
+    "tourShareBody": {
+        "message": "Deux façons de sortir votre travail. « Exporter la page en PDF » imprime toute la page Notion avec votre dessin par-dessus ; « Enregistrer la vue en image » capture un PNG de ce qui est actuellement à l'écran."
+    },
+    "tourClearTitle": {
+        "message": "Effacer la page"
+    },
+    "tourClearBody": {
+        "message": "Supprime tous les tracés, zones de texte et rectangles de cette page, ainsi que la copie enregistrée. Une confirmation vous est demandée, mais l'opération est irréversible. Utilisez la gomme si vous ne voulez en retirer qu'une partie."
+    },
+    "tourHideTitle": {
+        "message": "Masquer la barre d'outils"
+    },
+    "tourHideBody": {
+        "message": "Range la barre d'outils quand vous voulez simplement lire. Votre dessin reste sur la page, intact. Vous pouvez la rappeler à tout moment depuis l'icône JotLayer dans la barre d'outils de Chrome."
+    },
+    "tourFinishTitle": {
+        "message": "Fin de la visite"
+    },
+    "tourFinishBody": {
+        "message": "Vous avez vu tous les outils de la barre. Choisissez-en un et commencez à annoter cette page. Tout ce que vous dessinez est enregistré automatiquement et vous attendra à votre retour. Besoin d'un rappel ? Relancez cette visite à tout moment depuis l'icône JotLayer dans la barre d'outils de Chrome."
+    },
+    "tourFinishCta": {
+        "message": "Commencer à dessiner"
+    },
+    "rateDialogLabel": {
+        "message": "Noter JotLayer"
+    },
+    "rateTitle": {
+        "message": "Quelle note donneriez-vous à JotLayer ?"
+    },
+    "rateBody": {
+        "message": "Votre avis compte beaucoup pour nous. C'est le principal moyen pour les autres de découvrir JotLayer. L'envoi ouvre le Chrome Web Store pour que vous puissiez le publier."
+    },
+    "rateSubmit": {
+        "message": "Envoyer"
+    },
+    "rateSubmitting": {
+        "message": "Merci !"
+    },
+    "rateClose": {
+        "message": "Fermer"
+    },
+    "rateStarsLabel": {
+        "message": "Note"
+    },
+    "rateStarOne": {
+        "message": "1 étoile"
+    },
+    "rateStarMany": {
+        "message": "$COUNT$ étoiles",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "4"
+            }
+        }
+    },
+    "promoTitle": {
+        "message": "Plus de place dans la marge ?"
+    },
+    "promoBody": {
+        "message": "SidePDF agrandit la page elle-même : vous ouvrez de l'espace vierge où vous voulez et vous continuez à écrire. Tout est réenregistré dans le PDF."
+    },
+    "promoCta": {
+        "message": "Installer SidePDF"
+    },
+    "promoDismiss": {
+        "message": "Fermer"
+    },
+    "toolPen": {
+        "message": "Réglages du stylo"
+    },
+    "toolArrow": {
+        "message": "Outil flèche"
+    },
+    "toolEraser": {
+        "message": "Gomme"
+    },
+    "toolText": {
+        "message": "Outil texte"
+    },
+    "toolRectangle": {
+        "message": "Outil rectangle"
+    },
+    "toolHighlighter": {
+        "message": "Surligneur"
+    },
+    "toolBoard": {
+        "message": "Insérer un tableau de dessin dans la page"
+    },
+    "toolClear": {
+        "message": "Effacer tous les dessins"
+    },
+    "toolShare": {
+        "message": "Partager"
+    },
+    "toolCloseToolbar": {
+        "message": "Fermer la barre d'outils"
+    },
+    "panelColor": {
+        "message": "Couleur"
+    },
+    "panelCustom": {
+        "message": "Personnalisée"
+    },
+    "panelCustomColorTitle": {
+        "message": "Couleur personnalisée"
+    },
+    "panelFillStyle": {
+        "message": "Style de remplissage"
+    },
+    "panelFillBorder": {
+        "message": "Contour"
+    },
+    "panelFillSolid": {
+        "message": "Plein"
+    },
+    "panelThickness": {
+        "message": "Épaisseur"
+    },
+    "panelThin": {
+        "message": "Fin"
+    },
+    "panelThick": {
+        "message": "Épais"
+    },
+    "panelWidthTitle": {
+        "message": "Épaisseur du stylo et de la gomme"
+    },
+    "sharePdfTitle": {
+        "message": "Exporter la page en PDF"
+    },
+    "sharePdfDesc": {
+        "message": "Page entière avec votre dessin"
+    },
+    "shareImageTitle": {
+        "message": "Enregistrer la vue en image"
+    },
+    "shareImageDesc": {
+        "message": "PNG de la zone visible"
+    },
+    "loginBody": {
+        "message": "Connectez-vous pour dessiner sur vos pages Notion et synchroniser vos dessins sur tous vos appareils"
+    },
+    "loginButton": {
+        "message": "Se connecter avec Google"
+    },
+    "loginSigningIn": {
+        "message": "Connexion en cours..."
+    },
+    "loginFailed": {
+        "message": "Échec de la connexion. Réessayer"
+    },
+    "upgradeTitle": {
+        "message": "Limite de pages atteinte"
+    },
+    "upgradeUsage": {
+        "message": "Vous avez utilisé $COUNT$ pages de l'offre gratuite.",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "5/5"
+            }
+        }
+    },
+    "upgradeBody": {
+        "message": "Passez à Pro pour un nombre illimité de pages et la synchronisation sur tous vos appareils."
+    },
+    "upgradeCta": {
+        "message": "Passer à Pro"
+    },
+    "upgradeLater": {
+        "message": "Plus tard"
+    },
+    "featureLockedTitle": {
+        "message": "Débloquer $FEATURE$",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody": {
+        "message": "$FEATURE$ est réservé à l'offre Pro.",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody2": {
+        "message": "Passez à Pro pour accéder à tous les outils avancés et synchroniser vos appareils."
+    },
+    "bannerFreePlan": {
+        "message": "Les dessins ne sont pas synchronisés avec l'offre gratuite"
+    },
+    "bannerUpgrade": {
+        "message": "Passer à Pro"
+    },
+    "bannerWelcome": {
+        "message": "Nouveau sur JotLayer ? Lisez notre guide."
+    },
+    "bannerReadGuide": {
+        "message": "Lire le guide"
+    },
+    "bannerRate": {
+        "message": "JotLayer vous plaît ? Donnez-nous votre avis !"
+    },
+    "bannerRateCta": {
+        "message": "Donner un avis"
+    },
+    "confirmClear": {
+        "message": "Voulez-vous vraiment effacer tous les dessins et zones de texte ?"
+    },
+    "textPlaceholder": {
+        "message": "Écrivez ici..."
+    },
+    "toastNotConfigured": {
+        "message": "JotLayer n'est pas configuré (URL de l'application manquante)."
+    },
+    "toastBoardFailed": {
+        "message": "Impossible de créer le tableau. Veuillez réessayer."
+    },
+    "toastInsertFailed": {
+        "message": "Impossible d'insérer le tableau. Veuillez réessayer."
+    },
+    "toastBoardInserted": {
+        "message": "Tableau de dessin inséré"
+    },
+    "toastClipboard": {
+        "message": "Lien du tableau copié. Collez-le sur une ligne Notion, puis choisissez « Créer une intégration »."
+    },
+    "toastBoardManual": {
+        "message": "Tableau créé. Copiez ce lien et intégrez-le :"
+    },
+    "popupLoading": {
+        "message": "Chargement..."
+    },
+    "popupSignInSubtitle": {
+        "message": "Connectez-vous pour synchroniser vos dessins"
+    },
+    "popupBadgeFree": {
+        "message": "Gratuit"
+    },
+    "popupBadgePro": {
+        "message": "Pro"
+    },
+    "popupBadgeLifetime": {
+        "message": "À vie"
+    },
+    "popupRefreshTitle": {
+        "message": "Actualiser l'état de l'abonnement"
+    },
+    "popupTour": {
+        "message": "Faites-moi visiter"
+    },
+    "popupFeedback": {
+        "message": "Envoyer un commentaire"
+    },
+    "popupSignOut": {
+        "message": "Se déconnecter"
+    },
+    "popupFeedbackQuestion": {
+        "message": "Comment se passe votre expérience ?"
+    },
+    "popupFeedbackPlaceholder": {
+        "message": "Dites-nous ce que vous en pensez..."
+    },
+    "popupCancel": {
+        "message": "Annuler"
+    },
+    "popupRetry": {
+        "message": "Réessayer"
+    },
+    "popupUnlimited": {
+        "message": "Pages et tableaux illimités"
+    },
+    "popupUsage": {
+        "message": "$USED$/$LIMIT$ pages et tableaux utilisés",
+        "placeholders": {
+            "used": {
+                "content": "$1",
+                "example": "3"
+            },
+            "limit": {
+                "content": "$2",
+                "example": "5"
+            }
+        }
+    },
+    "popupRefreshing": {
+        "message": "Actualisation..."
+    },
+    "popupSending": {
+        "message": "Envoi..."
+    },
+    "popupSent": {
+        "message": "Envoyé !"
+    },
+    "popupFailed": {
+        "message": "Échec"
+    },
+    "popupError": {
+        "message": "Erreur"
+    },
+    "popupReloadNeeded": {
+        "message": "Rechargement de l'extension nécessaire"
+    },
+    "popupReloadHint": {
+        "message": "Ouvrez chrome://extensions et rechargez JotLayer."
+    },
+    "popupErrorAuth": {
+        "message": "Impossible de vérifier l'état de la connexion"
+    },
+    "popupErrorSignIn": {
+        "message": "Échec de la connexion. Veuillez réessayer."
+    },
+    "popupErrorSignOut": {
+        "message": "Échec de la déconnexion"
+    },
+    "popupOpenNotion": {
+        "message": "Ouvrez d'abord une page Notion"
+    },
+    "handleDeleteText": {
+        "message": "Supprimer la zone de texte"
+    },
+    "handleMoveText": {
+        "message": "Déplacer la zone de texte"
+    },
+    "handleMoveRect": {
+        "message": "Déplacer le rectangle"
+    },
+    "handleDeleteRect": {
+        "message": "Supprimer le rectangle"
     }
 }

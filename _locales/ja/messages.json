@@ -4,5 +4,427 @@
     },
     "extensionDescription": {
         "message": "インクがページと一緒にスクロールするNotionの描画ツール。あらゆるNotionページで手書き、注釈、スケッチができ、PDFやPNGとしてエクスポートできます。"
+    },
+    "tourStep": {
+        "message": "ステップ $CURRENT$／$TOTAL$",
+        "placeholders": {
+            "current": {
+                "content": "$1",
+                "example": "3"
+            },
+            "total": {
+                "content": "$2",
+                "example": "13"
+            }
+        }
+    },
+    "tourNext": {
+        "message": "次へ"
+    },
+    "tourBack": {
+        "message": "戻る"
+    },
+    "tourSkip": {
+        "message": "スキップ"
+    },
+    "tourClose": {
+        "message": "ツアーを閉じる"
+    },
+    "tourWelcomeTitle": {
+        "message": "JotLayer へようこそ"
+    },
+    "tourWelcomeBody": {
+        "message": "Notion のページに直接、描いたり、マーカーを引いたり、注釈を書き込んだりできます。もっと広いスペースが必要なときは、描画ボードをページに挿入することもできます。まずはツールバーを簡単にご紹介します。"
+    },
+    "tourWelcomeCta": {
+        "message": "案内してもらう"
+    },
+    "tourToolbarTitle": {
+        "message": "ツールバー"
+    },
+    "tourToolbarBody": {
+        "message": "このフローティングバーは、どの Notion ページにも表示されます。背景部分をドラッグすれば好きな場所へ移動でき、ボタンはそのまま使えます。描いた内容はそのページに保存され、次に開いたときにまた表示されます。"
+    },
+    "tourPenTitle": {
+        "message": "ペン"
+    },
+    "tourPenBody": {
+        "message": "フリーハンドで描けます。クリックすると描画が始まり、設定パネルが開きます。25 色のプリセット、カスタムカラーピッカー、太さのスライダーが使えます。ここで選んだ色は矢印ツールとテキストツールにも適用されます。"
+    },
+    "tourArrowTitle": {
+        "message": "矢印"
+    },
+    "tourArrowBody": {
+        "message": "押しながらドラッグすると直線の矢印を描けます。指を離した位置が矢印の先端になります。色と太さはペンの設定を引き継ぐので、太い線にしたいときは先にペン側で設定してください。"
+    },
+    "tourEraserTitle": {
+        "message": "消しゴム"
+    },
+    "tourEraserBody": {
+        "message": "ドラッグした場所のペン、矢印、マーカーの線を消します。太さのスライダーは消しゴムの幅になり、使用中は色の設定が非表示になります。テキストボックスと長方形は消えません。それぞれに削除ボタンがあります。"
+    },
+    "tourTextTitle": {
+        "message": "テキスト"
+    },
+    "tourTextBody": {
+        "message": "ページ上の好きな場所をクリックするとテキストボックスが置かれ、そのまま入力できます。カーソルを合わせると、移動用の青いハンドルと削除用の赤い × が表示されます。文字にはパネルで選んだ色が適用されます。"
+    },
+    "tourRectangleTitle": {
+        "message": "長方形"
+    },
+    "tourRectangleBody": {
+        "message": "ドラッグしてページの一部を四角で囲めます。パネルには塗りつぶしの選択肢が追加され、「枠線」で輪郭のみ、「塗りつぶし」で中を塗った四角になります。描いた長方形にカーソルを合わせると、四隅のハンドルでサイズ変更、ハンドルで移動、× で削除ができます。"
+    },
+    "tourHighlighterTitle": {
+        "message": "マーカー"
+    },
+    "tourHighlighterBody": {
+        "message": "文字を隠さずに強調できる、幅広で半透明の線です。ペンとは別に太さを記憶するので、切り替えてもそれぞれの太さが保たれます。"
+    },
+    "tourBoardTitle": {
+        "message": "描画ボード"
+    },
+    "tourBoardBody": {
+        "message": "もうひとつの描き方です。Excalidraw のボードを作成し、Notion 標準の埋め込みブロックとしてページに挿入します。図形、矢印、テキスト、画像を扱える広いキャンバスが手に入ります。ボードは自動で保存されるため、そのページを開ける人は常に最新の状態を見られます。"
+    },
+    "tourShareTitle": {
+        "message": "共有とエクスポート"
+    },
+    "tourShareBody": {
+        "message": "書き出す方法は 2 つあります。「ページを PDF でエクスポート」は Notion ページ全体を描画ごと出力します。「表示範囲を画像として保存」は、いま画面に見えている範囲を PNG で保存します。"
+    },
+    "tourClearTitle": {
+        "message": "ページを消去"
+    },
+    "tourClearBody": {
+        "message": "このページのすべての線、テキストボックス、長方形を消し、保存されたデータも削除します。実行前に確認が表示されますが、元には戻せません。一部だけ消したい場合は消しゴムをお使いください。"
+    },
+    "tourHideTitle": {
+        "message": "ツールバーを隠す"
+    },
+    "tourHideBody": {
+        "message": "読むことに集中したいときにツールバーをしまえます。描いた内容はページにそのまま残ります。Chrome のツールバーにある JotLayer アイコンから、いつでも再表示できます。"
+    },
+    "tourFinishTitle": {
+        "message": "ツアーは以上です"
+    },
+    "tourFinishBody": {
+        "message": "これでツールバーのすべての機能をご覧いただきました。好きなツールを選んで、このページに書き込んでみてください。描いた内容は自動的に保存され、次に開いたときにそのまま残っています。もう一度見たいときは、Chrome のツールバーにある JotLayer アイコンからいつでもこのツアーを再生できます。"
+    },
+    "tourFinishCta": {
+        "message": "描き始める"
+    },
+    "rateDialogLabel": {
+        "message": "JotLayer を評価"
+    },
+    "rateTitle": {
+        "message": "JotLayer の評価をお聞かせください"
+    },
+    "rateBody": {
+        "message": "みなさまのレビューがとても励みになります。JotLayer を知ってもらうための一番の方法でもあります。送信すると Chrome ウェブストアが開き、そのままレビューを投稿できます。"
+    },
+    "rateSubmit": {
+        "message": "送信"
+    },
+    "rateSubmitting": {
+        "message": "ありがとうございます"
+    },
+    "rateClose": {
+        "message": "閉じる"
+    },
+    "rateStarsLabel": {
+        "message": "評価"
+    },
+    "rateStarOne": {
+        "message": "星 1 つ"
+    },
+    "rateStarMany": {
+        "message": "星 $COUNT$ つ",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "4"
+            }
+        }
+    },
+    "promoTitle": {
+        "message": "余白が足りなくなっていませんか？"
+    },
+    "promoBody": {
+        "message": "SidePDF はページそのものを広げられます。好きな場所に空白を差し込んで、そのまま書き続けられます。書いた内容はすべて PDF に保存されます。"
+    },
+    "promoCta": {
+        "message": "SidePDF を入手"
+    },
+    "promoDismiss": {
+        "message": "閉じる"
+    },
+    "toolPen": {
+        "message": "ペンの設定"
+    },
+    "toolArrow": {
+        "message": "矢印ツール"
+    },
+    "toolEraser": {
+        "message": "消しゴム"
+    },
+    "toolText": {
+        "message": "テキストツール"
+    },
+    "toolRectangle": {
+        "message": "長方形ツール"
+    },
+    "toolHighlighter": {
+        "message": "マーカー"
+    },
+    "toolBoard": {
+        "message": "描画ボードをページに挿入"
+    },
+    "toolClear": {
+        "message": "すべての描画を消去"
+    },
+    "toolShare": {
+        "message": "共有"
+    },
+    "toolCloseToolbar": {
+        "message": "ツールバーを閉じる"
+    },
+    "panelColor": {
+        "message": "色"
+    },
+    "panelCustom": {
+        "message": "カスタム"
+    },
+    "panelCustomColorTitle": {
+        "message": "カスタムカラー"
+    },
+    "panelFillStyle": {
+        "message": "塗りつぶし"
+    },
+    "panelFillBorder": {
+        "message": "枠線"
+    },
+    "panelFillSolid": {
+        "message": "塗りつぶし"
+    },
+    "panelThickness": {
+        "message": "太さ"
+    },
+    "panelThin": {
+        "message": "細い"
+    },
+    "panelThick": {
+        "message": "太い"
+    },
+    "panelWidthTitle": {
+        "message": "ペンと消しゴムの太さ"
+    },
+    "sharePdfTitle": {
+        "message": "ページを PDF でエクスポート"
+    },
+    "sharePdfDesc": {
+        "message": "描画を含むページ全体"
+    },
+    "shareImageTitle": {
+        "message": "表示範囲を画像として保存"
+    },
+    "shareImageDesc": {
+        "message": "表示中の範囲の PNG"
+    },
+    "loginBody": {
+        "message": "ログインすると、Notion のページに描き込んだり、デバイス間で同期したりできます"
+    },
+    "loginButton": {
+        "message": "Google でログイン"
+    },
+    "loginSigningIn": {
+        "message": "ログイン中..."
+    },
+    "loginFailed": {
+        "message": "ログインに失敗しました。もう一度お試しください"
+    },
+    "upgradeTitle": {
+        "message": "ページ数の上限に達しました"
+    },
+    "upgradeUsage": {
+        "message": "無料プランで $COUNT$ ページを使用しています。",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "5/5"
+            }
+        }
+    },
+    "upgradeBody": {
+        "message": "Pro にアップグレードすると、ページ数が無制限になり、すべてのデバイスで同期できます。"
+    },
+    "upgradeCta": {
+        "message": "Pro にアップグレード"
+    },
+    "upgradeLater": {
+        "message": "あとで"
+    },
+    "featureLockedTitle": {
+        "message": "$FEATURE$ を使う",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody": {
+        "message": "$FEATURE$ は Pro プラン限定の機能です。",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody2": {
+        "message": "Pro にアップグレードすると、すべての高度なツールが使え、デバイス間で同期できます。"
+    },
+    "bannerFreePlan": {
+        "message": "無料プランでは描画は同期されません"
+    },
+    "bannerUpgrade": {
+        "message": "アップグレード"
+    },
+    "bannerWelcome": {
+        "message": "JotLayer は初めてですか？ガイドをご覧ください。"
+    },
+    "bannerReadGuide": {
+        "message": "ガイドを読む"
+    },
+    "bannerRate": {
+        "message": "JotLayer は気に入りましたか？ぜひ評価をお願いします。"
+    },
+    "bannerRateCta": {
+        "message": "評価する"
+    },
+    "confirmClear": {
+        "message": "すべての描画とテキストボックスを消去してもよろしいですか？"
+    },
+    "textPlaceholder": {
+        "message": "ここに入力..."
+    },
+    "toastNotConfigured": {
+        "message": "JotLayer が設定されていません（アプリ URL がありません）。"
+    },
+    "toastBoardFailed": {
+        "message": "ボードを作成できませんでした。もう一度お試しください。"
+    },
+    "toastInsertFailed": {
+        "message": "ボードを挿入できませんでした。もう一度お試しください。"
+    },
+    "toastBoardInserted": {
+        "message": "描画ボードを挿入しました"
+    },
+    "toastClipboard": {
+        "message": "ボードのリンクをコピーしました。Notion の行に貼り付けて「埋め込みを作成」を選んでください。"
+    },
+    "toastBoardManual": {
+        "message": "ボードを作成しました。このリンクをコピーして埋め込んでください:"
+    },
+    "popupLoading": {
+        "message": "読み込み中..."
+    },
+    "popupSignInSubtitle": {
+        "message": "ログインすると描画を同期できます"
+    },
+    "popupBadgeFree": {
+        "message": "無料"
+    },
+    "popupBadgePro": {
+        "message": "Pro"
+    },
+    "popupBadgeLifetime": {
+        "message": "買い切り"
+    },
+    "popupRefreshTitle": {
+        "message": "プランの状態を更新"
+    },
+    "popupTour": {
+        "message": "案内してもらう"
+    },
+    "popupFeedback": {
+        "message": "フィードバックを送る"
+    },
+    "popupSignOut": {
+        "message": "ログアウト"
+    },
+    "popupFeedbackQuestion": {
+        "message": "使い心地はいかがですか？"
+    },
+    "popupFeedbackPlaceholder": {
+        "message": "ご意見をお聞かせください..."
+    },
+    "popupCancel": {
+        "message": "キャンセル"
+    },
+    "popupRetry": {
+        "message": "再試行"
+    },
+    "popupUnlimited": {
+        "message": "ページ・ボード無制限"
+    },
+    "popupUsage": {
+        "message": "ページ・ボードを $USED$/$LIMIT$ 使用中",
+        "placeholders": {
+            "used": {
+                "content": "$1",
+                "example": "3"
+            },
+            "limit": {
+                "content": "$2",
+                "example": "5"
+            }
+        }
+    },
+    "popupRefreshing": {
+        "message": "更新中..."
+    },
+    "popupSending": {
+        "message": "送信中..."
+    },
+    "popupSent": {
+        "message": "送信しました"
+    },
+    "popupFailed": {
+        "message": "失敗しました"
+    },
+    "popupError": {
+        "message": "エラー"
+    },
+    "popupReloadNeeded": {
+        "message": "拡張機能の再読み込みが必要です"
+    },
+    "popupReloadHint": {
+        "message": "chrome://extensions を開いて JotLayer を再読み込みしてください。"
+    },
+    "popupErrorAuth": {
+        "message": "ログイン状態を確認できませんでした"
+    },
+    "popupErrorSignIn": {
+        "message": "ログインに失敗しました。もう一度お試しください。"
+    },
+    "popupErrorSignOut": {
+        "message": "ログアウトに失敗しました"
+    },
+    "popupOpenNotion": {
+        "message": "先に Notion のページを開いてください"
+    },
+    "handleDeleteText": {
+        "message": "テキストボックスを削除"
+    },
+    "handleMoveText": {
+        "message": "テキストボックスを移動"
+    },
+    "handleMoveRect": {
+        "message": "長方形を移動"
+    },
+    "handleDeleteRect": {
+        "message": "長方形を削除"
     }
 }
