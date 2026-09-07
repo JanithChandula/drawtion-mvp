@@ -21,7 +21,7 @@ class DrawtionPromo {
   }
 
   static get STORE_URL() {
-    return 'https://chromewebstore.google.com/detail/sidepdf-pdf-note-taker-an/hjkcjckbfhnmanmlepghgpgcnnnblofl';
+    return 'https://chromewebstore.google.com/detail/pdf-note-taker-annotator/hjkcjckbfhnmanmlepghgpgcnnnblofl?utm_source=jotlayer_ext&utm_medium=app&utm_campaign=extenstion_notif';
   }
 
   static async hasSeen() {
