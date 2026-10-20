@@ -1,0 +1,201 @@
+/* JotLayer rating prompt - a centred card shown a minute after the tour.
+   Shares the tour's visual language (dark art panel + accent body) but is a
+   separate surface, so it carries its own shell styles. */
+
+.drawtion-rate,
+.drawtion-rate *,
+.drawtion-rate *::before,
+.drawtion-rate *::after {
+  box-sizing: border-box;
+}
+
+.drawtion-rate {
+  --dt-rate-accent: #6965db;
+  --dt-rate-accent-dark: #5b57d1;
+  --dt-rate-star: #ffd43b;
+  --dt-rate-font: "Assistant", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.drawtion-rate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483630;
+  background: rgba(10, 10, 18, 0.62);
+}
+
+.drawtion-rate-card {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2147483631;
+  display: flex;
+  width: 720px;
+  max-width: calc(100vw - 32px);
+  background: var(--dt-rate-accent);
+  color: #ffffff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  font-family: var(--dt-rate-font);
+  animation: drawtion-rate-pop 0.2s ease-out;
+}
+
+@keyframes drawtion-rate-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.drawtion-rate-art {
+  flex: 0 0 300px;
+  background: #1f2159;
+  padding: 18px 8px;
+}
+
+.drawtion-rate-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 34px 34px 28px;
+}
+
+.drawtion-rate-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.drawtion-rate-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.drawtion-rate-title {
+  margin: 0 32px 12px 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.drawtion-rate-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.drawtion-rate-stars {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 28px 0 4px;
+}
+
+.drawtion-rate-star {
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  /* Unfilled stars read as "not yet chosen" rather than as disabled. */
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  line-height: 0;
+  transition: color 0.12s ease, transform 0.12s ease;
+}
+
+.drawtion-rate-star svg {
+  fill: currentColor;
+}
+
+.drawtion-rate-star:hover {
+  transform: translateY(-2px);
+}
+
+.drawtion-rate-star.is-on {
+  color: var(--dt-rate-star);
+}
+
+.drawtion-rate-star:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.drawtion-rate-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 28px;
+}
+
+.drawtion-rate-btn {
+  padding: 11px 20px;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--dt-rate-font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.drawtion-rate-btn--primary {
+  flex: 1;
+  background: #ffffff;
+  color: var(--dt-rate-accent-dark);
+}
+
+.drawtion-rate-btn--primary:hover:not(:disabled) {
+  background: #f2f1ff;
+}
+
+.drawtion-rate-btn--primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.drawtion-rate-btn--ghost {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.drawtion-rate-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+@media (max-width: 780px) {
+  .drawtion-rate-art {
+    display: none;
+  }
+
+  .drawtion-rate-main {
+    padding: 28px 24px 24px;
+  }
+
+  .drawtion-rate-title {
+    font-size: 20px;
+  }
+}

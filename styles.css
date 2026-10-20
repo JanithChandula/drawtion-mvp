@@ -62,7 +62,8 @@
 }
 
 .drawtion-textbox:empty:before {
-  content: 'Type here...';
+  /* Set by content.js from the active locale; the literal is only a fallback. */
+  content: var(--jl-textbox-placeholder, "Type here...");
   color: #94a3b8;
 }
 
@@ -229,244 +230,220 @@
   transform: scale(1.1);
 }
 
-/* Toolbar with glassmorphism and modern styling */
+/* ---------------------------------------------------------------------------
+   Toolbar, dropdown and share menu — Excalidraw "island" styling, so the
+   on-page tools and the embedded board editor read as one product.
+   Palette mirrors Excalidraw's light theme.
+   --------------------------------------------------------------------------- */
+
+.drawtion-toolbar,
+.drawtion-dropdown,
+.drawtion-share-menu {
+  --dt-primary: #6965db;
+  --dt-primary-darker: #5b57d1;
+  --dt-primary-light: #e3e2fe;
+  --dt-surface-hover: #f1f0ff;
+  --dt-on-surface: #1b1b1f;
+  --dt-muted: #868e96;
+  --dt-line: #e9e9ed;
+  --dt-danger: #c92a2a;
+  --dt-danger-light: #ffe3e3;
+  --dt-font: "Assistant", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --dt-island-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.04),
+    0 1px 4px rgba(0, 0, 0, 0.06),
+    0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
 .drawtion-toolbar {
   position: fixed;
   top: 20px;
   right: 20px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  padding: 6px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: var(--dt-island-shadow);
+  padding: 4px;
   display: flex;
-  gap: 4px;
+  gap: 2px;
   z-index: 10000;
   cursor: move;
   user-select: none;
   align-items: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: var(--dt-font);
 }
 
-.drawtion-toolbar:hover {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15),
-    0 4px 12px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transform: translateY(-1px);
+/* Group separator between the drawing tools, the page actions and close. */
+.drawtion-toolbar-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--dt-line);
+  flex: 0 0 auto;
 }
 
-/* Toolbar buttons with smooth animations */
 .drawtion-toolbar button {
-  background: rgba(248, 250, 252, 0.6);
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   border: none;
-  padding: 5px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dt-on-surface);
   cursor: pointer;
-  border-radius: 6px;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-}
-
-.drawtion-toolbar button::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 50%;
-  background: rgba(99, 102, 241, 0.15);
-  transform: translate(-50%, -50%);
-  transition: width 0.4s, height 0.4s;
-}
-
-.drawtion-toolbar button:hover::before {
-  width: 100%;
-  height: 100%;
-}
-
-/* Close button - circular red badge style */
-#drawtion-close {
-  padding: 5px !important;
-  background: #ef4444 !important;
-  border: 2px solid white !important;
-  border-radius: 50% !important;
-  width: 19px !important;
-  height: 19px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4) !important;
-}
-
-#drawtion-close svg {
-  width: 10px;
-  height: 10px;
-  fill: white;
-}
-
-#drawtion-close:hover {
-  background: #dc2626 !important;
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.6) !important;
-}
-
-#drawtion-close:hover svg {
-  fill: white;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .drawtion-toolbar button:hover {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
-  transform: translateY(-2px) scale(1.05);
+  background: var(--dt-surface-hover);
 }
 
 .drawtion-toolbar button:active {
-  transform: translateY(0) scale(0.98);
+  background: var(--dt-primary-light);
 }
 
+/* Selected tool */
 .drawtion-toolbar button.active {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4),
-    0 2px 8px rgba(118, 75, 162, 0.3);
-}
-
-.drawtion-toolbar button.active svg {
-  fill: #ffffff;
+  background: var(--dt-primary-light);
+  color: var(--dt-primary-darker);
 }
 
 .drawtion-toolbar button svg {
-  width: 13px;
-  height: 13px;
-  fill: #334155;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  z-index: 1;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.drawtion-toolbar button:hover svg {
-  fill: #6366f1;
-  filter: drop-shadow(0 2px 4px rgba(99, 102, 241, 0.3));
+/* The board button is the accent action - it hands off to the Excalidraw editor. */
+#drawtion-board {
+  color: var(--dt-primary);
 }
 
-/* Dropdown with premium styling */
+#drawtion-board.busy {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+#drawtion-board.busy svg {
+  animation: drawtion-spin 0.8s linear infinite;
+}
+
+/* Destructive actions go red on hover only. */
+#drawtion-clear:hover,
+#drawtion-close:hover {
+  background: var(--dt-danger-light);
+  color: var(--dt-danger);
+}
+
+/* Dropdown - same island, opened under the active tool */
 .drawtion-dropdown {
   position: absolute;
-  min-width: 260px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-radius: 20px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15),
-    0 4px 16px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  padding: 20px;
+  min-width: 216px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: var(--dt-island-shadow);
+  padding: 16px;
   z-index: 10001;
   display: none;
   flex-direction: column;
   gap: 18px;
-  animation: dropdownSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: var(--dt-font);
+  animation: drawtion-pop 0.12s ease-out;
 }
 
-@keyframes dropdownSlideIn {
+@keyframes drawtion-pop {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.95);
+    transform: translateY(-4px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 .drawtion-dropdown-section {
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 
-.drawtion-dropdown-label {
-  font-size: 14px;
+.drawtion-dropdown-label,
+.drawtion-thickness-label,
+.drawtion-fill-style-label {
+  font-size: 12px;
   font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 12px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--dt-on-surface);
+  margin: 0 0 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+  font-family: var(--dt-font);
 }
 
-/* Color palette with vibrant animations */
+/* Colour swatches - 25 presets in a 5x5 grid */
 .drawtion-palette {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 0;
 }
 
 .drawtion-palette-color {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 3px solid transparent;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
   outline: none;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12),
-    inset 0 1px 2px rgba(255, 255, 255, 0.3);
-  position: relative;
+  transition: box-shadow 0.12s ease;
 }
 
 .drawtion-palette-color::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  opacity: 0;
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: -1;
+  content: none;
 }
 
 .drawtion-palette-color:hover {
-  transform: translateY(-3px) scale(1.1);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 0 1px #ffffff, 0 0 0 3px var(--dt-line);
 }
 
 .drawtion-palette-color.selected {
-  border: 3px solid #6366f1;
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2),
-    0 6px 20px rgba(99, 102, 241, 0.3),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4);
-  transform: scale(1.15);
+  border-color: transparent;
+  box-shadow: 0 0 0 1px #ffffff, 0 0 0 3px var(--dt-primary);
 }
 
-.drawtion-palette-color.selected::after {
-  opacity: 1;
-}
-
-/* Custom color picker with modern styling */
-.drawtion-color-picker {
-  width: 100%;
-  height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 12px;
+.drawtion-custom-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--dt-muted);
   cursor: pointer;
-  background: none;
-  margin-top: 4px;
-  margin-bottom: 4px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.drawtion-color-picker:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+.drawtion-color-picker {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 1px solid var(--dt-line);
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: pointer;
+  margin: 0;
+}
+
+.drawtion-custom-color:hover .drawtion-color-picker {
+  border-color: var(--dt-primary);
 }
 
 .drawtion-color-picker::-webkit-color-swatch-wrapper {
@@ -474,122 +451,139 @@
 }
 
 .drawtion-color-picker::-webkit-color-swatch {
-  border: 3px solid rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
+  border: none;
+  border-radius: 4px;
   padding: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.3);
 }
 
 .drawtion-color-picker::-moz-color-swatch {
-  border: 3px solid rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.3);
+  border: none;
+  border-radius: 4px;
 }
 
-/* Thickness section with refined styling */
+/* Fill style radios */
+.drawtion-fill-style-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 0;
+}
+
+.drawtion-fill-options {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: #f4f4f6;
+  border-radius: 8px;
+}
+
+.drawtion-fill-option {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--dt-muted);
+  font-family: var(--dt-font);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.drawtion-fill-option:hover {
+  color: var(--dt-on-surface);
+}
+
+/* The radio stays in the DOM (the tool reads its value) but the row itself is
+   the control. */
+.drawtion-fill-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.drawtion-fill-option:has(input:checked) {
+  background: #ffffff;
+  color: var(--dt-primary-darker);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Thickness slider */
 .drawtion-thickness-section {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   min-width: 110px;
-  margin: 4px 0;
+  margin: 0;
 }
 
-.drawtion-thickness-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 10px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-/* Slider with vibrant gradient track */
 .drawtion-width-slider {
   width: 100%;
-  height: 6px;
+  height: 4px;
   appearance: none;
   -webkit-appearance: none;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-  border-radius: 10px;
+  background: #e3e3e8;
+  border-radius: 999px;
   outline: none;
-  margin: 8px 0;
-  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25),
-    inset 0 1px 3px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.drawtion-width-slider:hover {
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35),
-    inset 0 1px 3px rgba(0, 0, 0, 0.15);
+  margin: 2px 0 8px;
+  box-shadow: none;
 }
 
 .drawtion-width-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  width: 16px;
+  height: 16px;
+  background: var(--dt-primary);
+  border: 2px solid #ffffff;
   border-radius: 50%;
   cursor: grab;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2),
-    0 1px 4px rgba(0, 0, 0, 0.15),
-    inset 0 1px 2px rgba(255, 255, 255, 0.8);
-  border: 3px solid #6366f1;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
+  transition: background 0.12s ease;
 }
 
 .drawtion-width-slider::-webkit-slider-thumb:hover {
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4),
-    0 2px 8px rgba(0, 0, 0, 0.2),
-    inset 0 1px 2px rgba(255, 255, 255, 0.9);
-  transform: scale(1.15);
+  background: var(--dt-primary-darker);
 }
 
 .drawtion-width-slider::-webkit-slider-thumb:active {
   cursor: grabbing;
-  transform: scale(1.05);
 }
 
 .drawtion-width-slider::-moz-range-thumb {
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  width: 16px;
+  height: 16px;
+  background: var(--dt-primary);
+  border: 2px solid #ffffff;
   border-radius: 50%;
   cursor: grab;
-  border: 3px solid #6366f1;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2),
-    0 1px 4px rgba(0, 0, 0, 0.15),
-    inset 0 1px 2px rgba(255, 255, 255, 0.8);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
+  transition: background 0.12s ease;
 }
 
 .drawtion-width-slider::-moz-range-thumb:hover {
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4),
-    0 2px 8px rgba(0, 0, 0, 0.2),
-    inset 0 1px 2px rgba(255, 255, 255, 0.9);
-  transform: scale(1.15);
+  background: var(--dt-primary-darker);
 }
 
 .drawtion-width-slider::-moz-range-thumb:active {
   cursor: grabbing;
-  transform: scale(1.05);
 }
 
 .drawtion-thickness-labels {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: #64748b;
-  margin-top: 6px;
-  padding: 0 4px;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--dt-muted);
+  margin-top: 0;
+  padding: 0;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-family: var(--dt-font);
 }
 
 /* Global selection disabling when drawing is active */
@@ -605,70 +599,140 @@ body.drawtion-drawing-mode .drawtion-textbox * {
   -webkit-user-select: text !important;
 }
 
-/* Share menu popup */
+/* Share menu - island with plain rows */
 .drawtion-share-menu {
   position: absolute;
-  min-width: 280px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-radius: 16px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15),
-    0 4px 16px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  padding: 8px;
+  min-width: 260px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: var(--dt-island-shadow);
+  padding: 4px;
+  z-index: 10001;
   display: none;
   flex-direction: column;
-  gap: 4px;
-  animation: dropdownSlideIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 2px;
+  font-family: var(--dt-font);
+  animation: drawtion-pop 0.12s ease-out;
 }
 
 .drawtion-share-option {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 12px;
-  background: transparent;
+  padding: 8px 10px;
   border: none;
-  border-radius: 10px;
-  cursor: pointer;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dt-on-surface);
   text-align: left;
-  color: #1e293b;
-  font-family: inherit;
-  transition: background 0.15s ease;
+  cursor: pointer;
+  transition: background 0.14s ease;
 }
 
 .drawtion-share-option:hover {
-  background: rgba(99, 102, 241, 0.08);
+  background: var(--dt-surface-hover);
 }
 
 .drawtion-share-option:active {
-  background: rgba(99, 102, 241, 0.14);
+  background: var(--dt-primary-light);
 }
 
 .drawtion-share-option svg {
-  flex-shrink: 0;
-  fill: #475569;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .drawtion-share-option-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
 }
 
 .drawtion-share-option-title {
   font-size: 13px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--dt-on-surface);
   line-height: 1.2;
 }
 
 .drawtion-share-option-desc {
   font-size: 11px;
-  color: #64748b;
+  color: var(--dt-muted);
   line-height: 1.3;
+}
+
+
+@keyframes drawtion-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.drawtion-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translate(-50%, 12px);
+  z-index: 2147483647;
+  max-width: 420px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #1f2329;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-line;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.drawtion-toast--show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.drawtion-toast--error {
+  background: #b3261e;
+}
+
+/* Navigation mode lets clicks pass through saved annotations to Notion. */
+body.drawtion-cursor-mode .drawtion-canvas,
+body.drawtion-cursor-mode .drawtion-textbox-wrapper,
+body.drawtion-cursor-mode .drawtion-textbox-wrapper *,
+body.drawtion-cursor-mode .drawtion-rectangle-wrapper,
+body.drawtion-cursor-mode .drawtion-rectangle-wrapper * {
+  pointer-events: none !important;
+}
+.drawtion-cursor-intro {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483647;
+  width: 320px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  padding: 22px;
+  border-radius: 14px;
+  background: white;
+  color: #1b1b1f;
+  box-shadow: 0 8px 32px #0003;
+  font: 14px/1.55 system-ui, sans-serif;
+}
+.drawtion-cursor-intro { max-height: calc(100vh - 40px); overflow-y: auto; }
+.drawtion-cursor-intro h3 { font-size: 15px; margin: 14px 0 6px; }
+.drawtion-cursor-intro h2 { font-size: 18px; margin: 0 0 10px; }
+.drawtion-cursor-intro p { margin: 0 0 18px; }
+.drawtion-cursor-intro button {
+  border: 0; border-radius: 8px; padding: 10px 16px;
+  background: #6965db; color: white; cursor: pointer; font: inherit;
 }

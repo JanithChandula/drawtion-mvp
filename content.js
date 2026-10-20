@@ -17,6 +17,14 @@ class Drawtion {
     this.isHighlighterActive = false;
     this.currentHighlighterWidth = 20; // Wide default for highlighter
     this.currentPageUrl = window.location.href;
+    this.inserting = false; // Guard against double-clicks on the board button
+    this.tour = null; // Lazily created DrawtionTour
+    this.tourPending = false; // Tour is running or about to
+    this.bannersDeferred = false; // Banners held back by the tour
+    this.ratePrompt = null; // Lazily created DrawtionRatePrompt
+    this.ratePromptTimer = null;
+    this.promo = null; // Lazily created DrawtionPromo
+    this.promoTimer = null;
     this.isLoaded = false; // Flag to prevent saving before loading is complete
     this.hasRendered = false; // Flag to track if ANY content has been drawn (for resize logic)
     this.cachedDrawingData = null; // Store source data to allow re-rendering instead of snapshotting
@@ -49,6 +57,11 @@ class Drawtion {
     if (typeof DEBUG_MODE !== 'undefined' && DEBUG_MODE) {
       console.warn(...args);
     }
+  }
+
+  get embedAppUrl() {
+    // EMBED_APP_URL is a global from config.js (loaded before this script).
+    return (typeof EMBED_APP_URL !== 'undefined' && EMBED_APP_URL) || '';
   }
 
   async init() {
@@ -152,17 +165,108 @@ class Drawtion {
       this.ctx.lineWidth = this.isPenActive ? this.currentPenWidth : this.currentEraserWidth;
     };
 
+    // styles.css renders the empty-text-box placeholder from this property,
+    // since CSS content cannot call chrome.i18n itself.
+    document.documentElement.style.setProperty(
+      '--jl-textbox-placeholder',
+      JSON.stringify(window.jlText('textPlaceholder'))
+    );
+
     this.createCanvas();
     this.createToolbar();
     this.createDropdown();
     this.createShareMenu();
     this.loadSavedDrawing();
     this.setupEventListeners();
+    this.setupCursorMode();
     this.observeUrlChanges();
     this.setupMessageListener();
 
     // Start a periodic check to ensure canvas stays attached (fixes SPA navigation issues)
     this.startCanvasPersistenceCheck();
+
+    this.maybeStartTour();
+  }
+
+  // First run only: walk the user through the toolbar. Replayed on demand from
+  // the extension popup via the 'startTour' message.
+  async maybeStartTour() {
+    if (typeof window.DrawtionTour === 'undefined') return;
+    this.tour = this.tour || new window.DrawtionTour(this);
+    this.tourPending = true; // set before the await, so banners defer meanwhile
+    if (await window.DrawtionTour.hasSeen()) {
+      this.tourPending = false;
+      this.showCursorIntroduction();
+      return;
+    }
+    // Let Notion settle so the toolbar is measured in its final position.
+    setTimeout(() => this.tour.start(), 800);
+  }
+
+  // These banners are positioned over the toolbar, so they are held back while
+  // the tour is running (or about to run) and released by onTourEnd().
+  showPageBanners() {
+    if (this.tourPending || (this.tour && this.tour.active)) {
+      this.bannersDeferred = true;
+      this.log('Page banners deferred until the tour finishes');
+      return;
+    }
+
+    this.showWelcomeBanner();
+    this.showFreePlanWarning();
+    this.showRateUsBanner();
+  }
+
+  onTourEnd() {
+    this.showCursorIntroduction();
+    this.tourPending = false;
+    this.scheduleRatePrompt();
+
+    if (!this.bannersDeferred) return;
+    this.bannersDeferred = false;
+    setTimeout(() => this.showPageBanners(), 600);
+  }
+
+  // The SidePDF notification trails the rating card, so a new user gets the
+  // tour, then the rating, then this, never two at once.
+  onRatePromptClosed() {
+    if (typeof window.DrawtionPromo === 'undefined') return;
+    if (this.promoTimer) return;
+
+    this.promoTimer = setTimeout(async () => {
+      this.promoTimer = null;
+      if (await window.DrawtionPromo.hasSeen()) return;
+      if (this.tour && this.tour.active) return;
+      if (!this.toolbar || !document.body.contains(this.toolbar)) return;
+
+      this.promo = this.promo || new window.DrawtionPromo(this);
+      this.promo.show();
+    }, window.DrawtionPromo.DELAY_MS);
+  }
+
+  // The rating card follows the tour by a minute, so the user has actually
+  // touched the tools before being asked what they think.
+  scheduleRatePrompt() {
+    if (typeof window.DrawtionRatePrompt === 'undefined') return;
+    if (this.ratePromptTimer) return;
+
+    this.ratePromptTimer = setTimeout(async () => {
+      this.ratePromptTimer = null;
+      if (await window.DrawtionRatePrompt.hasResponded()) return;
+      if (this.tour && this.tour.active) return; // replaying the tour, ask later
+      if (!this.toolbar || !document.body.contains(this.toolbar)) return;
+
+      this.ratePrompt = this.ratePrompt || new window.DrawtionRatePrompt(this);
+      this.ratePrompt.show();
+    }, window.DrawtionRatePrompt.DELAY_MS);
+  }
+
+  startTour() {
+    if (typeof window.DrawtionTour === 'undefined') return;
+    if (!this.toolbar) return;
+    this.tour = this.tour || new window.DrawtionTour(this);
+    this.tourPending = true;
+    this.tour.start();
   }
 
   startCanvasPersistenceCheck() {
@@ -208,8 +312,8 @@ class Drawtion {
     prompt.innerHTML = `
       <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
       <h2>JotLayer</h2>
-      <p>Sign in to start drawing on your Notion pages and sync across devices</p>
-      <button class="drawtion-login-btn">Sign In with Google</button>
+      <p>${window.jlText('loginBody')}</p>
+      <button class="drawtion-login-btn">${window.jlText('loginButton')}</button>
     `;
 
     // Add click handler
@@ -217,7 +321,7 @@ class Drawtion {
     loginBtn.addEventListener('click', async () => {
       // Disable button and show loading state
       loginBtn.disabled = true;
-      loginBtn.textContent = 'Signing in...';
+      loginBtn.textContent = window.jlText('loginSigningIn');
 
       try {
         // Trigger sign-in flow via background script
@@ -235,13 +339,13 @@ class Drawtion {
         } else {
           // Sign-in failed - show error
           loginBtn.disabled = false;
-          loginBtn.textContent = 'Sign In Failed - Try Again';
+          loginBtn.textContent = window.jlText('loginFailed');
           console.error('Sign-in error:', response.error);
         }
       } catch (error) {
         console.error('Sign-in error:', error);
         loginBtn.disabled = false;
-        loginBtn.textContent = 'Sign In with Google';
+        loginBtn.textContent = window.jlText('loginButton');
       }
     });
 
@@ -264,11 +368,11 @@ class Drawtion {
     prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
     prompt.innerHTML = `
       <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
-      <h2>Page Limit Reached</h2>
-      <p class="drawtion-usage-text">You've used <strong>${canDrawResult.page_count}/${canDrawResult.page_limit}</strong> pages on the free plan.</p>
-      <p>Upgrade to Pro for unlimited pages and sync across all your devices.</p>
-      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
-      <button class="drawtion-dismiss-btn">Maybe Later</button>
+      <h2>${window.jlText('upgradeTitle')}</h2>
+      <p class="drawtion-usage-text">${window.jlText('upgradeUsage', ['<strong>' + canDrawResult.page_count + '/' + canDrawResult.page_limit + '</strong>'])}</p>
+      <p>${window.jlText('upgradeBody')}</p>
+      <button class="drawtion-upgrade-btn">${window.jlText('upgradeCta')}</button>
+      <button class="drawtion-dismiss-btn">${window.jlText('upgradeLater')}</button>
     `;
 
     // Add click handlers
@@ -301,11 +405,11 @@ class Drawtion {
     prompt.className = 'drawtion-login-prompt drawtion-upgrade-prompt';
     prompt.innerHTML = `
       <img src="${chrome.runtime.getURL('icon.png')}" alt="JotLayer" style="width: 48px; height: 48px; margin-bottom: 12px;">
-      <h2>Unlock ${featureName}</h2>
-      <p>The ${featureName} is available exclusively on the Pro plan.</p>
-      <p>Upgrade to Pro to access all advanced tools and sync across devices.</p>
-      <button class="drawtion-upgrade-btn">Upgrade to Pro</button>
-      <button class="drawtion-dismiss-btn">Maybe Later</button>
+      <h2>${window.jlText('featureLockedTitle')}</h2>
+      <p>${window.jlText('featureLockedBody', [featureName])}</p>
+      <p>${window.jlText('featureLockedBody2')}</p>
+      <button class="drawtion-upgrade-btn">${window.jlText('upgradeCta')}</button>
+      <button class="drawtion-dismiss-btn">${window.jlText('upgradeLater')}</button>
     `;
 
     const upgradeBtn = prompt.querySelector('.drawtion-upgrade-btn');
@@ -374,7 +478,7 @@ class Drawtion {
         `;
 
         banner.innerHTML = `
-          <span>Drawings not synced on Free Plan</span>
+          <span>${window.jlText('bannerFreePlan')}</span>
           <button style="
             background: #FFD700;
             color: black;
@@ -384,7 +488,7 @@ class Drawtion {
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-          ">Upgrade</button>
+          ">${window.jlText('bannerUpgrade')}</button>
           <button class="drawtion-banner-close" style="
             background: transparent;
             border: none;
@@ -457,7 +561,7 @@ class Drawtion {
       `;
 
       banner.innerHTML = `
-        <span>New to JotLayer? Read our guide.</span>
+        <span>${window.jlText('bannerWelcome')}</span>
         <button style="
           background: #6366f1; /* Indigo brand color */
           color: white;
@@ -467,7 +571,7 @@ class Drawtion {
           font-size: 12px;
           font-weight: 600;
           cursor: pointer;
-        ">Read Guide</button>
+        ">${window.jlText('bannerReadGuide')}</button>
         <button class="drawtion-banner-close" style="
           background: transparent;
           border: none;
@@ -482,7 +586,7 @@ class Drawtion {
       // Action: Open Blog
       const readBtn = banner.querySelector('button');
       readBtn.addEventListener('click', () => {
-        window.open('https://www.jotlayer.com/blog/getting-started', '_blank');
+        window.open(chrome.runtime.getURL('tutorial.html'), '_blank', 'noopener');
         // Mark as seen on click too? Or keep showing until dismissed? 
         // Usually dismiss implies "don't show again". Click implies "I'm going to read it".
         // Let's mark as seen on click too so it doesn't annoy them when they return.
@@ -510,6 +614,24 @@ class Drawtion {
       this.log('[Drawtion] Skipping Rate Us banner: Already shown this session');
       return;
     }
+
+    // The in-page rating card asks the same question; if it has been answered,
+    // do not ask again from a banner.
+    if (typeof window.DrawtionRatePrompt !== 'undefined') {
+      window.DrawtionRatePrompt.hasResponded().then((responded) => {
+        if (responded) {
+          this.log('[Drawtion] Skipping Rate Us banner: already rated');
+          return;
+        }
+        this.renderRateUsBanner();
+      });
+      return;
+    }
+
+    this.renderRateUsBanner();
+  }
+
+  renderRateUsBanner() {
 
     // Check if user already dismissed the banner for this page count milestone
     chrome.storage.local.get(['drawtion_rate_dismissed_at_count'], (result) => {
@@ -555,7 +677,7 @@ class Drawtion {
           `;
 
           banner.innerHTML = `
-            <span>Enjoying JotLayer? Please rate us!</span>
+            <span>${window.jlText('bannerRate')}</span>
             <button style="
               background: #FFD700;
               color: black;
@@ -565,7 +687,7 @@ class Drawtion {
               font-size: 12px;
               font-weight: 600;
               cursor: pointer;
-            ">Rate Us</button>
+            ">${window.jlText('bannerRateCta')}</button>
             <button class="drawtion-rate-close" style="
               background: transparent;
               border: none;
@@ -613,54 +735,157 @@ class Drawtion {
     this.reinitializeCanvas();
   }
 
+  activateCursorMode() {
+    if (this.isDrawing) {
+      if (this.isRectangleActive) this.finalizeRectangle();
+      this.saveDrawing();
+    }
+    this.isDrawing = false;
+    this.snapshot = null;
+    for (const tool of ['Pen', 'Arrow', 'Eraser', 'Text', 'Rectangle', 'Highlighter']) {
+      this['is' + tool + 'Active'] = false;
+      this.toolbar?.querySelector('#drawtion-' + tool.toLowerCase())?.classList.remove('active');
+    }
+    if (this.ctx) this.ctx.globalAlpha = 1;
+    if (this.canvas) {
+      this.canvas.classList.remove('active', 'text-mode');
+      this.canvas.style.cursor = 'default';
+    }
+    if (this.dropdown) this.dropdown.style.display = 'none';
+    if (this.shareMenu) this.shareMenu.style.display = 'none';
+    document.activeElement?.closest?.('.drawtion-textbox-wrapper') && document.activeElement.blur();
+    document.body.classList.remove('drawtion-drawing-mode');
+    this.syncCursorMode();
+  }
+
+  syncCursorMode() {
+    const idle = !['Pen', 'Arrow', 'Eraser', 'Text', 'Rectangle', 'Highlighter']
+      .some(tool => this['is' + tool + 'Active']);
+    const button = this.toolbar?.querySelector('#drawtion-cursor');
+    if (button) {
+      button.classList.toggle('active', idle);
+      button.setAttribute('aria-pressed', String(idle));
+    }
+    document.body.classList.toggle('drawtion-cursor-mode', idle);
+  }
+
+  setupCursorMode() {
+    this.cursorObserver?.disconnect();
+    this.toolbar.querySelector('#drawtion-cursor').addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.activateCursorMode();
+    });
+    // Existing tools update their active classes, including after async permission checks.
+    this.cursorObserver = new MutationObserver(records => {
+      if (records.some(r => r.target.id !== 'drawtion-cursor')) this.syncCursorMode();
+    });
+    this.cursorObserver.observe(this.toolbar, {subtree: true, attributes: true, attributeFilter: ['class']});
+    this.syncCursorMode();
+  }
+
+  async showCursorIntroduction() {
+    const key = 'jotlayer_cursor_board_intro_v1';
+    const stored = await chrome.storage.local.get([key, 'jotlayer_cursor_update_pending']);
+    if (stored[key] || !stored.jotlayer_cursor_update_pending || !this.toolbar) return;
+    await chrome.storage.local.set({[key]: true, jotlayer_cursor_update_pending: false});
+    if (!this.toolbar) return;
+    const notice = document.createElement('div');
+    notice.className = 'drawtion-cursor-intro';
+    notice.setAttribute('role', 'dialog');
+    notice.setAttribute('aria-label', window.jlText('updateFeaturesTitle'));
+    const title = document.createElement('h2');
+    title.textContent = window.jlText('updateFeaturesTitle');
+    const body = document.createElement('p');
+    body.textContent = window.jlText('updateCursorBody');
+    const cursorTitle = document.createElement('h3');
+    cursorTitle.textContent = window.jlText('toolCursor');
+    const boardTitle = document.createElement('h3');
+    boardTitle.textContent = window.jlText('tourBoardTitle');
+    const boardBody = document.createElement('p');
+    boardBody.textContent = window.jlText('updateBoardBody');
+    const done = document.createElement('button');
+    done.textContent = window.jlText('cursorUpdateCta');
+    done.onclick = () => { this.activateCursorMode(); notice.remove(); };
+    notice.append(title, cursorTitle, body, boardTitle, boardBody, done);
+    document.body.appendChild(notice);
+    this.cursorIntroduction = notice;
+  }
+
   createToolbar() {
     this.toolbar = document.createElement('div');
     this.toolbar.className = 'drawtion-toolbar';
     this.toolbar.style.zIndex = '100000';
     this.toolbar.innerHTML = `
-      <button id="drawtion-pen" title="Pen Settings">
+      <button id="drawtion-cursor" title="${window.jlText('toolCursor')}" aria-label="${window.jlText('toolCursor')}" aria-pressed="true" class="active">
+        <svg viewBox="0 0 24 24"><path d="M5 3l14 10-7 1-3 7z"/></svg>
+      </button>
+      <button id="drawtion-pen" title="${window.jlText('toolPen')}">
         <svg viewBox="0 0 24 24">
-          <path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25z"/>
+          <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/>
+          <path d="M13.5 6.5l4 4"/>
         </svg>
       </button>
-      <button id="drawtion-arrow" title="Arrow Tool">
+      <button id="drawtion-arrow" title="${window.jlText('toolArrow')}">
         <svg viewBox="0 0 24 24">
-          <path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4z"/>
+          <path d="M4 12h15"/>
+          <path d="M13 6l6 6-6 6"/>
         </svg>
       </button>
-      <button id="drawtion-eraser" title="Eraser">
+      <button id="drawtion-eraser" title="${window.jlText('toolEraser')}">
         <svg viewBox="0 0 24 24">
-          <path d="M16.24 11.51l-4.75-4.75 2.12-2.12c.78-.78 2.05-.78 2.83 0l1.92 1.92c.78.78.78 2.05 0 2.83l-2.12 2.12zm-1.41 1.41l-8.09 8.09c-.39.39-1.02.39-1.41 0l-1.09-1.09c-.39-.39-.39-1.02 0-1.41l8.09-8.09 2.5 2.5zm6.19-7.61c1.17 1.17 1.17 3.07 0 4.24l-9.19 9.19c-.39.39-1.02.39-1.41 0l-3.18-3.18c-.39-.39-.39-1.02 0-1.41l9.19-9.19c1.17-1.17 3.07-1.17 4.24 0z"/>
+          <path d="M19 20H8.5l-4.21-4.3a1 1 0 0 1 0-1.41l10-10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41L11.5 20"/>
+          <path d="M18 13.3l-6.3-6.3"/>
         </svg>
       </button>
-      <button id="drawtion-text" title="Text Tool">
+      <button id="drawtion-text" title="${window.jlText('toolText')}">
         <svg viewBox="0 0 24 24">
-          <path d="M5 4v3h5.5v12h3V7H19V4z"/>
+          <path d="M5 7V5h14v2"/>
+          <path d="M12 5v14"/>
+          <path d="M9 19h6"/>
         </svg>
       </button>
-      <button id="drawtion-rectangle" title="Rectangle Tool">
+      <button id="drawtion-rectangle" title="${window.jlText('toolRectangle')}">
         <svg viewBox="0 0 24 24">
-            <path d="M3 3h18v18H3V3zm2 2v14h14V5H5z"/>
+          <rect x="4" y="6" width="16" height="12" rx="2"/>
         </svg>
       </button>
-      <button id="drawtion-highlighter" title="Highlighter">
+      <button id="drawtion-highlighter" title="${window.jlText('toolHighlighter')}">
         <svg viewBox="0 0 24 24">
-          <path d="M18.5 1.15c-.53 0-1.04.19-1.43.58l-5.81 5.82 7.19 7.19 5.82-5.81c.78-.78.78-2.05 0-2.83l-4.34-4.36c-.39-.39-.9-.59-1.43-.59zM10.3 8.5l-4.88 4.88c-.39.39-.39 1.02 0 1.41l.71.71-2.46 2.46L2 21.7l3.75-1.67 2.46-2.46.71.71c.39.39 1.02.39 1.41 0l4.88-4.88-5.91-5.9z"/>
+          <path d="M15.8 3.2l5 5-6.6 6.6-5-5z"/>
+          <path d="M9.2 9.8L5.8 13.2V17h3.8l3.4-3.4"/>
+          <path d="M4 21h16" stroke-width="2.4"/>
         </svg>
       </button>
-      <button id="drawtion-clear" title="Clear All Drawings">
+      <div class="drawtion-toolbar-sep"></div>
+      <button id="drawtion-board" title="${window.jlText('toolBoard')}">
         <svg viewBox="0 0 24 24">
-          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+          <path d="M7 14.5c1.6-2.8 2.7.9 4.3-1.9s2.7.9 4.3-1.9"/>
         </svg>
       </button>
-      <button id="drawtion-share" title="Share">
+      <button id="drawtion-share" title="${window.jlText('toolShare')}">
         <svg viewBox="0 0 24 24">
-          <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>
+          <circle cx="6" cy="12" r="2.5"/>
+          <circle cx="18" cy="6" r="2.5"/>
+          <circle cx="18" cy="18" r="2.5"/>
+          <path d="M8.3 10.8l7.4-3.6"/>
+          <path d="M8.3 13.2l7.4 3.6"/>
         </svg>
       </button>
-      <button id="drawtion-close" title="Close Toolbar">
+      <button id="drawtion-clear" title="${window.jlText('toolClear')}">
         <svg viewBox="0 0 24 24">
-          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          <path d="M4 7h16"/>
+          <path d="M10 11v6"/>
+          <path d="M14 11v6"/>
+          <path d="M5.5 7l.9 12a2 2 0 0 0 2 1.9h7.2a2 2 0 0 0 2-1.9l.9-12"/>
+          <path d="M9 7V4.6a.6.6 0 0 1 .6-.6h4.8a.6.6 0 0 1 .6.6V7"/>
+        </svg>
+      </button>
+      <div class="drawtion-toolbar-sep"></div>
+      <button id="drawtion-close" title="${window.jlText('toolCloseToolbar')}">
+        <svg viewBox="0 0 24 24">
+          <path d="M6.5 6.5l11 11"/>
+          <path d="M17.5 6.5l-11 11"/>
         </svg>
       </button>
     `;
@@ -675,34 +900,36 @@ class Drawtion {
     this.dropdown.style.zIndex = '100000';
     this.dropdown.innerHTML = `
       <div class="drawtion-dropdown-section">
-        <div class="drawtion-dropdown-label">Colors</div>
+        <div class="drawtion-dropdown-label">${window.jlText('panelColor')}</div>
         <div class="drawtion-palette">
           ${this.presetColors.map(color => `
             <button class="drawtion-palette-color" data-color="${color}" style="background:${color}"></button>
           `).join('')}
         </div>
-        </div>
-        <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="Custom Color">
+        <label class="drawtion-custom-color">
+          <input type="color" id="drawtion-color" class="drawtion-color-picker" value="${this.currentColor}" title="${window.jlText('panelCustomColorTitle')}">
+          <span>${window.jlText('panelCustom')}</span>
+        </label>
       </div>
       <div class="drawtion-fill-style-section" style="display: none;">
-          <div class="drawtion-fill-style-label">Fill Style</div>
-          <div class="drawtion-fill-options">
-              <label class="drawtion-fill-option">
-                  <input type="radio" name="drawtion-fill-style" value="outline" checked>
-                  Border Only
-              </label>
-              <label class="drawtion-fill-option">
-                  <input type="radio" name="drawtion-fill-style" value="solid">
-                  Solid Fill
-              </label>
-          </div>
+        <div class="drawtion-fill-style-label">${window.jlText('panelFillStyle')}</div>
+        <div class="drawtion-fill-options">
+          <label class="drawtion-fill-option">
+            <input type="radio" name="drawtion-fill-style" value="outline" checked>
+            <span>${window.jlText('panelFillBorder')}</span>
+          </label>
+          <label class="drawtion-fill-option">
+            <input type="radio" name="drawtion-fill-style" value="solid">
+            <span>${window.jlText('panelFillSolid')}</span>
+          </label>
+        </div>
       </div>
       <div class="drawtion-thickness-section">
-        <div class="drawtion-thickness-label">Thickness</div>
-        <input type="range" id="drawtion-width" class="drawtion-width-slider" min="1" max="40" value="${this.currentPenWidth}" title="Pen/Eraser Width">
+        <div class="drawtion-thickness-label">${window.jlText('panelThickness')}</div>
+        <input type="range" id="drawtion-width" class="drawtion-width-slider" min="1" max="40" value="${this.currentPenWidth}" title="${window.jlText('panelWidthTitle')}">
         <div class="drawtion-thickness-labels">
-          <span>Thin</span>
-          <span>Thick</span>
+          <span>${window.jlText('panelThin')}</span>
+          <span>${window.jlText('panelThick')}</span>
         </div>
       </div>
     `;
@@ -716,21 +943,26 @@ class Drawtion {
     this.shareMenu.style.zIndex = '100001';
     this.shareMenu.innerHTML = `
       <button class="drawtion-share-option" id="drawtion-share-pdf" type="button">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6zm2-5h8v2H8zm0-4h8v2H8z"/>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/>
+          <path d="M14 3v5h5"/>
+          <path d="M9 13h6"/>
+          <path d="M9 17h4"/>
         </svg>
         <div class="drawtion-share-option-text">
-          <div class="drawtion-share-option-title">Export page as PDF</div>
-          <div class="drawtion-share-option-desc">Full page with your sketch</div>
+          <div class="drawtion-share-option-title">${window.jlText('sharePdfTitle')}</div>
+          <div class="drawtion-share-option-desc">${window.jlText('sharePdfDesc')}</div>
         </div>
       </button>
       <button class="drawtion-share-option" id="drawtion-share-image" type="button">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z"/>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <circle cx="8.5" cy="10" r="1.5"/>
+          <path d="M21 16l-5-5-9 8"/>
         </svg>
         <div class="drawtion-share-option-text">
-          <div class="drawtion-share-option-title">Save viewport as image</div>
-          <div class="drawtion-share-option-desc">PNG of the visible sketch area</div>
+          <div class="drawtion-share-option-title">${window.jlText('shareImageTitle')}</div>
+          <div class="drawtion-share-option-desc">${window.jlText('shareImageDesc')}</div>
         </div>
       </button>
     `;
@@ -782,6 +1014,7 @@ class Drawtion {
     const paletteButtons = this.dropdown.querySelectorAll('.drawtion-palette-color');
     const rectangleButton = this.toolbar.querySelector('#drawtion-rectangle');
     const highlighterButton = this.toolbar.querySelector('#drawtion-highlighter');
+    const boardButton = this.toolbar.querySelector('#drawtion-board');
     const fillStyleInputs = this.dropdown.querySelectorAll('input[name="drawtion-fill-style"]');
 
     // Pen button toggle
@@ -803,7 +1036,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isPenActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
       this.isPenActive = willShow;
       this.isArrowActive = false; // Reset arrow
       this.isEraserActive = false;
@@ -820,6 +1053,9 @@ class Drawtion {
       if (colorSection) colorSection.style.display = 'block';
       const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
       if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for pen
+
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
 
       // Update slider to pen width
       widthSlider.value = this.currentPenWidth;
@@ -840,7 +1076,7 @@ class Drawtion {
       // FEATURE GATE: Check if user is Pro
       const status = await this.supabaseHelper.getSubscriptionStatus();
       if (status.success && !status.data.is_pro) {
-        this.showFeatureLockedPrompt('Arrow Tool');
+        this.showFeatureLockedPrompt(window.jlText('toolArrow'));
         return;
       }
 
@@ -853,7 +1089,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isArrowActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
 
       this.isArrowActive = willShow;
       this.isPenActive = false;
@@ -877,6 +1113,9 @@ class Drawtion {
       // Decision: Use pen width setting for arrow too, so Show thickness section
       const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
       if (thicknessSection) thicknessSection.style.display = 'flex';
+
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
 
       // Update slider to pen width (shared)
       widthSlider.value = this.currentPenWidth;
@@ -902,7 +1141,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isEraserActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
       this.isEraserActive = willShow;
       this.isPenActive = false;
       this.isArrowActive = false;
@@ -920,6 +1159,9 @@ class Drawtion {
 
       const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
       if (thicknessSection) thicknessSection.style.display = 'flex'; // Ensure thickness is shown for eraser
+
+      const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+      if (fillStyleSection) fillStyleSection.style.display = 'none';
 
       // Update slider to eraser width
       widthSlider.value = this.currentEraserWidth;
@@ -956,7 +1198,7 @@ class Drawtion {
         // Show dropdown for color selection
         this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
         this.dropdown.style.left = `${left}px`;
-        this.dropdown.style.display = 'block';
+        this.dropdown.style.display = 'flex';
 
         // Update UI
         const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
@@ -965,6 +1207,9 @@ class Drawtion {
         // Hide thickness section for text (optional, but good UX since slider doesn't affect text size yet)
         const thicknessSection = this.dropdown.querySelector('.drawtion-thickness-section');
         if (thicknessSection) thicknessSection.style.display = 'none';
+
+        const fillStyleSection = this.dropdown.querySelector('.drawtion-fill-style-section');
+        if (fillStyleSection) fillStyleSection.style.display = 'none';
       }
 
       this.isPenActive = false;
@@ -996,7 +1241,7 @@ class Drawtion {
       // FEATURE GATE: Check if user is Pro
       const status = await this.supabaseHelper.getSubscriptionStatus();
       if (status.success && !status.data.is_pro) {
-        this.showFeatureLockedPrompt('Rectangle Tool');
+        this.showFeatureLockedPrompt(window.jlText('toolRectangle'));
         return;
       }
 
@@ -1016,7 +1261,7 @@ class Drawtion {
         this.isRectangleActive = true;
         this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
         this.dropdown.style.left = `${left}px`;
-        this.dropdown.style.display = 'block';
+        this.dropdown.style.display = 'flex';
 
         // Show color section
         const colorSection = this.dropdown.querySelector('.drawtion-dropdown-section');
@@ -1068,7 +1313,7 @@ class Drawtion {
       const willShow = this.dropdown.style.display === 'none' || !this.isHighlighterActive;
       this.dropdown.style.top = `${rect.bottom + 6 + window.scrollY}px`;
       this.dropdown.style.left = `${left}px`;
-      this.dropdown.style.display = willShow ? 'block' : 'none';
+      this.dropdown.style.display = willShow ? 'flex' : 'none';
       this.isHighlighterActive = willShow;
       this.isPenActive = false;
       this.isArrowActive = false;
@@ -1152,9 +1397,15 @@ class Drawtion {
       this.saveSettings();
     });
 
+    // Board button - drops an embedded Excalidraw board into the Notion page
+    boardButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.insertBoard();
+    });
+
     // Clear button with confirmation
     clearButton.addEventListener('click', () => {
-      if (confirm('Are you sure you want to clear all drawings and text boxes?')) {
+      if (confirm(window.jlText('confirmClear'))) {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.clearTextBoxes();
         this.clearRectangles(); // Clear rectangles
@@ -1186,6 +1437,7 @@ class Drawtion {
 
     // Close button to hide toolbar
     closeButton.addEventListener('click', () => {
+      this.activateCursorMode();
       this.toolbar.style.display = 'none';
       this.dropdown.style.display = 'none';
       // Deactivate all tools
@@ -1236,7 +1488,8 @@ class Drawtion {
       const target = e.target.nodeType === Node.TEXT_NODE ? e.target.parentElement : e.target;
       if (!target || !target.closest) return; // Safety check
 
-      if (target.closest('.drawtion-toolbar') ||
+      if (target.closest('.drawtion-cursor-intro') ||
+        target.closest('.drawtion-toolbar') ||
         target.closest('.drawtion-dropdown') ||
         target.closest('.drawtion-textbox-wrapper') ||
         target.closest('.drawtion-rectangle-wrapper') ||
@@ -1497,17 +1750,7 @@ class Drawtion {
 
     // Trigger upsell warning immediately on load (User Request)
     // Trigger upsell warning immediately on load (User Request)
-    setTimeout(() => {
-      this.showWelcomeBanner(); // Show onboarding first? Or concurrently? Banner positions overlap...
-      // Let's offset the welcome banner slightly if both might show, or just show it.
-      // Since welcome banner is key for new users, we should show it.
-      // We haven't built coordinate management for banners, so they WILL overlap if both show.
-      // Ideally, check: if welcome banner showing, delay or offset others?
-      // For now, let's just trigger it. It's safe.
-
-      this.showFreePlanWarning();
-      this.showRateUsBanner();
-    }, 1000);
+    setTimeout(() => this.showPageBanners(), 1000);
 
     // 2. Find the new scroller (Notion likely replaced it)
     // We must find the MAIN scroller, not the sidebar scroller (which is narrow)
@@ -1727,7 +1970,7 @@ class Drawtion {
     const textBox = document.createElement('div');
     textBox.className = 'drawtion-textbox';
     textBox.contentEditable = 'true';
-    textBox.textContent = 'Type here...';
+    textBox.textContent = window.jlText('textPlaceholder');
     textBox.style.color = this.currentColor; // Apply selected color
 
     // Store text box data
@@ -1747,7 +1990,7 @@ class Drawtion {
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete';
     deleteBtn.innerHTML = '×';
-    deleteBtn.title = 'Delete text box';
+    deleteBtn.title = window.jlText('handleDeleteText');
     deleteBtn.contentEditable = 'false';  // Explicitly make it non-editable
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // prevent window firewall from eating this
@@ -2392,7 +2635,7 @@ class Drawtion {
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Add UI element class
         deleteBtn.innerHTML = '×';
-        deleteBtn.title = 'Delete text box';
+        deleteBtn.title = window.jlText('handleDeleteText');
         deleteBtn.contentEditable = 'false';
 
         // Use proper pointer event for delete
@@ -2457,6 +2700,263 @@ class Drawtion {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Embedded Excalidraw boards
+  //
+  // The second drawing surface: instead of painting on the page itself, this
+  // creates a board row in Supabase and drops a native Notion `/embed` block
+  // pointing at the hosted Excalidraw editor. All scene persistence for these
+  // boards happens inside the iframe, not here.
+  // ---------------------------------------------------------------------------
+
+  async insertBoard() {
+    if (this.inserting) return;
+
+    if (!this.embedAppUrl) {
+      this.showToast(window.jlText('toastNotConfigured'), true);
+      return;
+    }
+
+    this.inserting = true;
+    this.setBoardButtonBusy(true);
+
+    try {
+      const res = await this.supabaseHelper.createBoard(this.currentPageUrl);
+
+      if (!res || !res.success) {
+        if (res && res.reason === 'limit') {
+          this.showUpgradePrompt(res);
+        } else if (res && res.reason === 'auth') {
+          this.showLoginPrompt();
+        } else {
+          this.showToast(window.jlText('toastBoardFailed'), true);
+        }
+        return;
+      }
+
+      const embedUrl = `${this.embedAppUrl}/b/${res.boardId}#k=${res.editToken}`;
+      await this.insertEmbedBlock(embedUrl);
+    } catch (e) {
+      this.warn('insertBoard failed', e);
+      this.showToast(window.jlText('toastInsertFailed'), true);
+    } finally {
+      this.inserting = false;
+      this.setBoardButtonBusy(false);
+    }
+  }
+
+  setBoardButtonBusy(busy) {
+    const button = this.toolbar && this.toolbar.querySelector('#drawtion-board');
+    if (!button) return;
+    button.classList.toggle('busy', busy);
+    button.disabled = busy;
+  }
+
+  // Drive Notion's /embed slash menu to drop the board. Falls back to copying the
+  // URL to the clipboard if Notion's (undocumented) DOM doesn't cooperate.
+  async insertEmbedBlock(url) {
+    try {
+      // Poll briefly: the board creation round trip can land before Notion has
+      // finished rendering the page body.
+      const editable = await this.waitFor(() => this.focusNotionEditable(), 1500).catch(() => null);
+      if (!editable) {
+        this.logNoEditable();
+        throw new Error('No Notion editable block found');
+      }
+
+      // Open the slash menu and filter to the Embed command.
+      this.typeIntoEditable(editable, '/embed');
+
+      const embedItem = await this.waitFor(
+        () => this.findClickable(['Embed'], '.notion-overlay-container, [role="menu"], [role="listbox"]'),
+        2500
+      );
+      this.dispatchClick(embedItem);
+
+      // Notion shows a popover with a URL input and an "Embed link" button.
+      const input = await this.waitFor(
+        () => document.querySelector(
+          '.notion-overlay-container input[type="url"], .notion-overlay-container input[type="text"], .notion-overlay-container input'
+        ),
+        2500
+      );
+      this.setInputValue(input, url);
+
+      const embedBtn = await this.waitFor(
+        () => this.findClickable(['Embed link', 'Embed'], '.notion-overlay-container'),
+        2000
+      );
+      this.dispatchClick(embedBtn);
+
+      this.showToast(window.jlText('toastBoardInserted'));
+    } catch (e) {
+      this.warn('Embed automation failed; using clipboard fallback', e);
+      await this.clipboardFallback(url);
+    }
+  }
+
+  async clipboardFallback(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      this.showToast(window.jlText('toastClipboard'), false, 7000);
+    } catch (_) {
+      // Last resort: surface the URL so it's never lost.
+      this.showToast(window.jlText('toastBoardManual') + '\n' + url, false, 12000);
+    }
+  }
+
+  // --- Notion DOM helpers (best-effort; resilient via the clipboard fallback) --
+
+  // Containers Notion has used for the page body. Class names here are
+  // undocumented and drift between releases, hence the cascade below.
+  static get PAGE_CONTAINERS() {
+    return ['.notion-page-content', '.notion-frame', '.notion-scroller', 'main'];
+  }
+
+  // Find a Notion block to type the slash command into. Tries progressively
+  // looser strategies rather than trusting a single selector, because a rename
+  // on Notion's side used to take the whole feature down. Quiet by design: it
+  // gets polled, so the diagnostic lives in logNoEditable() instead.
+  focusNotionEditable() {
+    // 1. A block the user already had focused.
+    const active = document.activeElement;
+    if (this.isPageEditable(active)) {
+      this.placeCaretEnd(active);
+      return active;
+    }
+
+    // 2. The last editable block inside a known page container.
+    for (const selector of Drawtion.PAGE_CONTAINERS) {
+      for (const scope of document.querySelectorAll(selector)) {
+        const target = this.lastEditableIn(scope);
+        if (target) return this.focusEditable(target);
+      }
+    }
+
+    // 3. Any editable block on the page that isn't one of ours. If Notion has
+    //    renamed its containers, an editable block is still an editable block.
+    const fallback = this.lastEditableIn(document);
+    return fallback ? this.focusEditable(fallback) : null;
+  }
+
+  focusEditable(el) {
+    el.focus();
+    this.placeCaretEnd(el);
+    return el;
+  }
+
+  // Editable, laid out on screen, and not part of JotLayer's own UI - our text
+  // boxes are contenteditable too and must never be typed into.
+  isPageEditable(el) {
+    if (!el || !el.isContentEditable) return false;
+    if (el.closest('.drawtion-textbox-wrapper, .drawtion-toolbar, .drawtion-dropdown, .drawtion-share-menu, .drawtion-login-prompt')) {
+      return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  lastEditableIn(root) {
+    const editables = root.querySelectorAll('[contenteditable="true"]');
+    for (let i = editables.length - 1; i >= 0; i--) {
+      if (this.isPageEditable(editables[i])) return editables[i];
+    }
+    return null;
+  }
+
+  // Dumps what the page actually looked like, so a future breakage is
+  // diagnosable from the error report alone.
+  logNoEditable() {
+    this.warn('No Notion editable block found', {
+      url: location.href,
+      contentEditables: document.querySelectorAll('[contenteditable="true"]').length,
+      containersPresent: Drawtion.PAGE_CONTAINERS.filter((sel) => document.querySelector(sel)),
+      sameOriginFrames: document.querySelectorAll('iframe').length
+    });
+  }
+
+  placeCaretEnd(el) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (_) {}
+  }
+
+  typeIntoEditable(el, text) {
+    el.focus();
+    // execCommand('insertText') fires native beforeinput/input that Notion observes.
+    const ok = document.execCommand && document.execCommand('insertText', false, text);
+    if (!ok) {
+      el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    }
+  }
+
+  setInputValue(input, value) {
+    const proto = input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // Find the smallest visible element whose text exactly matches one of the labels.
+  findClickable(labels, scopeSelector) {
+    const scopes = document.querySelectorAll(scopeSelector);
+    for (const scope of scopes) {
+      const candidates = scope.querySelectorAll('div, a, span, button');
+      for (const el of candidates) {
+        const t = (el.textContent || '').trim();
+        if (labels.includes(t) && el.offsetParent !== null && el.querySelectorAll('div,a,span,button').length === 0) {
+          return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  // Notion blocks react to pointer/mouse events, not just .click().
+  dispatchClick(el) {
+    const opts = { bubbles: true, cancelable: true, view: window };
+    el.dispatchEvent(new PointerEvent('pointerdown', opts));
+    el.dispatchEvent(new MouseEvent('mousedown', opts));
+    el.dispatchEvent(new PointerEvent('pointerup', opts));
+    el.dispatchEvent(new MouseEvent('mouseup', opts));
+    el.dispatchEvent(new MouseEvent('click', opts));
+  }
+
+  waitFor(fn, timeout = 2000, interval = 80) {
+    return new Promise((resolve, reject) => {
+      const start = Date.now();
+      const tick = () => {
+        let result;
+        try { result = fn(); } catch (_) { result = null; }
+        if (result) return resolve(result);
+        if (Date.now() - start >= timeout) return reject(new Error('waitFor timeout'));
+        setTimeout(tick, interval);
+      };
+      tick();
+    });
+  }
+
+  showToast(message, isError = false, duration = 3500) {
+    const toast = document.createElement('div');
+    toast.className = 'drawtion-toast' + (isError ? ' drawtion-toast--error' : '');
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('drawtion-toast--show'));
+    setTimeout(() => {
+      toast.classList.remove('drawtion-toast--show');
+      setTimeout(() => toast.remove(), 250);
+    }, duration);
+  }
+
   setupMessageListener() {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.action === 'toggleToolbar') {
@@ -2466,6 +2966,10 @@ class Drawtion {
           this.toolbar.style.display = 'none';
           this.dropdown.style.display = 'none';
         }
+      }
+
+      if (message.action === 'startTour') {
+        this.startTour();
       }
 
       if (message.action === 'SIGNED_OUT') {
@@ -2492,6 +2996,32 @@ class Drawtion {
   }
 
   handleSignOut() {
+    this.cursorObserver?.disconnect();
+    this.cursorIntroduction?.remove();
+    document.body.classList.remove('drawtion-cursor-mode');
+    if (this.tour) {
+      this.tour.stop();
+      this.tour = null;
+    }
+
+    if (this.ratePromptTimer) {
+      clearTimeout(this.ratePromptTimer);
+      this.ratePromptTimer = null;
+    }
+    if (this.ratePrompt) {
+      this.ratePrompt.close(null); // no response recorded: ask again later
+      this.ratePrompt = null;
+    }
+
+    if (this.promoTimer) {
+      clearTimeout(this.promoTimer);
+      this.promoTimer = null;
+    }
+    if (this.promo) {
+      this.promo.close(null);
+      this.promo = null;
+    }
+
     // Hide and remove toolbar
     if (this.toolbar) {
       this.toolbar.remove();
@@ -2526,7 +3056,7 @@ class Drawtion {
         <path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>
       </svg>
     `;
-    moveHandle.title = 'Move text box';
+    moveHandle.title = window.jlText('handleMoveText');
 
     let isDragging = false;
     let startX, startY, initialLeft, initialTop;
@@ -2779,7 +3309,7 @@ class Drawtion {
             <path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>
         </svg>
         `;
-    moveHandle.title = 'Move rectangle';
+    moveHandle.title = window.jlText('handleMoveRect');
 
     let isDragging = false;
     let startX, startY, initialLeft, initialTop;
@@ -2840,7 +3370,7 @@ class Drawtion {
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'drawtion-textbox-delete drawtion-ui-element'; // Reuse style
     deleteBtn.innerHTML = '×';
-    deleteBtn.title = 'Delete rectangle';
+    deleteBtn.title = window.jlText('handleDeleteRect');
 
     deleteBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();

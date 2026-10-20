@@ -4,5 +4,448 @@
     },
     "extensionDescription": {
         "message": "The Notion drawing tool where ink scrolls with your page. Handwrite, annotate, and sketch on Notion. Export as PDF or PNG."
+    },
+    "tourStep": {
+        "message": "Step $CURRENT$ of $TOTAL$",
+        "placeholders": {
+            "current": {
+                "content": "$1",
+                "example": "3"
+            },
+            "total": {
+                "content": "$2",
+                "example": "13"
+            }
+        }
+    },
+    "tourNext": {
+        "message": "Next"
+    },
+    "tourBack": {
+        "message": "Back"
+    },
+    "tourSkip": {
+        "message": "Skip"
+    },
+    "tourClose": {
+        "message": "Close tour"
+    },
+    "tourWelcomeTitle": {
+        "message": "Welcome to JotLayer"
+    },
+    "tourWelcomeBody": {
+        "message": "Draw, highlight and annotate straight on your Notion pages, and drop full drawing boards into them when you need more room. Here is a quick tour of the toolbar."
+    },
+    "tourWelcomeCta": {
+        "message": "Show me around"
+    },
+    "tourToolbarTitle": {
+        "message": "Your toolbar"
+    },
+    "tourToolbarBody": {
+        "message": "This floating bar rides along on every Notion page. Drag it anywhere by its background; the buttons stay clickable. Everything you draw is saved against that page and comes back when you return to it."
+    },
+    "tourPenTitle": {
+        "message": "Pen"
+    },
+    "tourPenBody": {
+        "message": "Freehand ink. Clicking it starts drawing and opens the settings panel: 25 preset colours, a custom colour picker, and a thickness slider. The colour you choose here is shared with the arrow and text tools."
+    },
+    "tourArrowTitle": {
+        "message": "Arrow"
+    },
+    "tourArrowBody": {
+        "message": "Press and drag to draw a straight arrow, with the head landing where you release. It borrows the pen's colour and thickness, so set those first if you want a heavier line."
+    },
+    "tourEraserTitle": {
+        "message": "Eraser"
+    },
+    "tourEraserBody": {
+        "message": "Rubs out pen, arrow and highlighter strokes wherever you drag. The thickness slider becomes the eraser's width, and the colour section hides while it is active. Text boxes and rectangles are not touched. Those have their own delete button."
+    },
+    "tourTextTitle": {
+        "message": "Text"
+    },
+    "tourTextBody": {
+        "message": "Click anywhere on the page to drop a text box and start typing. Hover a box to reveal a blue handle for dragging it around and a red × to delete it. Text takes the colour selected in the panel."
+    },
+    "tourRectangleTitle": {
+        "message": "Rectangle"
+    },
+    "tourRectangleBody": {
+        "message": "Drag out a box to frame part of the page. The panel gains a Fill style choice: Border for an outline, Solid for a filled block. Hover a finished rectangle for corner handles to resize it, a handle to move it, and × to remove it."
+    },
+    "tourHighlighterTitle": {
+        "message": "Highlighter"
+    },
+    "tourHighlighterBody": {
+        "message": "A wide, translucent stroke for marking up text without burying it. It remembers its own thickness separately from the pen, so switching back and forth keeps both line widths intact."
+    },
+    "tourBoardTitle": {
+        "message": "Drawing board"
+    },
+    "tourBoardBody": {
+        "message": "The second way to draw. This creates a full Excalidraw board and inserts it into the page as a native Notion embed block, with proper canvas space for shapes, arrows, text and images. The board saves itself, so anyone who can open the page sees the latest version."
+    },
+    "tourShareTitle": {
+        "message": "Share and export"
+    },
+    "tourShareBody": {
+        "message": "Two ways to get your work out. Export page as PDF prints the whole Notion page with your drawing on top; Save viewport as image grabs a PNG of just what is on screen right now."
+    },
+    "tourClearTitle": {
+        "message": "Clear the page"
+    },
+    "tourClearBody": {
+        "message": "Wipes every stroke, text box and rectangle on this page and deletes the saved copy. You get a confirmation first, but it cannot be undone. Reach for the eraser if you only want part of it gone."
+    },
+    "tourHideTitle": {
+        "message": "Hide the toolbar"
+    },
+    "tourHideBody": {
+        "message": "Tucks the toolbar away when you just want to read. Your drawing stays on the page, untouched. Bring the toolbar back any time from the JotLayer icon in Chrome's toolbar."
+    },
+    "tourFinishTitle": {
+        "message": "That's the tour"
+    },
+    "tourFinishBody": {
+        "message": "You've seen every tool in the bar. Pick one and start marking up this page. Everything you draw is saved to it automatically and will be waiting when you come back. Need a refresher? Replay this tour any time from the JotLayer icon in Chrome's toolbar."
+    },
+    "tourFinishCta": {
+        "message": "Start drawing"
+    },
+    "rateDialogLabel": {
+        "message": "Rate JotLayer"
+    },
+    "rateTitle": {
+        "message": "How would you rate JotLayer?"
+    },
+    "rateBody": {
+        "message": "Your review is valuable to us. It is the main way other people find JotLayer. Submitting opens the Chrome Web Store so you can post it."
+    },
+    "rateSubmit": {
+        "message": "Submit"
+    },
+    "rateSubmitting": {
+        "message": "Thanks!"
+    },
+    "rateClose": {
+        "message": "Close"
+    },
+    "rateStarsLabel": {
+        "message": "Rating"
+    },
+    "rateStarOne": {
+        "message": "1 star"
+    },
+    "rateStarMany": {
+        "message": "$COUNT$ stars",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "4"
+            }
+        }
+    },
+    "promoTitle": {
+        "message": "Ran out of margin?"
+    },
+    "promoBody": {
+        "message": "SidePDF grows the page itself, so you can open blank space anywhere and keep writing. It all saves back into the PDF."
+    },
+    "promoCta": {
+        "message": "Get SidePDF"
+    },
+    "promoDismiss": {
+        "message": "Dismiss"
+    },
+    "toolPen": {
+        "message": "Pen settings"
+    },
+    "toolArrow": {
+        "message": "Arrow tool"
+    },
+    "toolEraser": {
+        "message": "Eraser"
+    },
+    "toolText": {
+        "message": "Text tool"
+    },
+    "toolRectangle": {
+        "message": "Rectangle tool"
+    },
+    "toolHighlighter": {
+        "message": "Highlighter"
+    },
+    "toolBoard": {
+        "message": "Insert a drawing board into the page"
+    },
+    "toolClear": {
+        "message": "Clear all drawings"
+    },
+    "toolShare": {
+        "message": "Share"
+    },
+    "toolCloseToolbar": {
+        "message": "Close toolbar"
+    },
+    "panelColor": {
+        "message": "Color"
+    },
+    "panelCustom": {
+        "message": "Custom"
+    },
+    "panelCustomColorTitle": {
+        "message": "Custom color"
+    },
+    "panelFillStyle": {
+        "message": "Fill style"
+    },
+    "panelFillBorder": {
+        "message": "Border"
+    },
+    "panelFillSolid": {
+        "message": "Solid"
+    },
+    "panelThickness": {
+        "message": "Thickness"
+    },
+    "panelThin": {
+        "message": "Thin"
+    },
+    "panelThick": {
+        "message": "Thick"
+    },
+    "panelWidthTitle": {
+        "message": "Pen and eraser width"
+    },
+    "sharePdfTitle": {
+        "message": "Export page as PDF"
+    },
+    "sharePdfDesc": {
+        "message": "Full page with your sketch"
+    },
+    "shareImageTitle": {
+        "message": "Save viewport as image"
+    },
+    "shareImageDesc": {
+        "message": "PNG of the visible sketch area"
+    },
+    "loginBody": {
+        "message": "Sign in to start drawing on your Notion pages and sync across devices"
+    },
+    "loginButton": {
+        "message": "Sign in with Google"
+    },
+    "loginSigningIn": {
+        "message": "Signing in..."
+    },
+    "loginFailed": {
+        "message": "Sign in failed. Try again"
+    },
+    "upgradeTitle": {
+        "message": "Page limit reached"
+    },
+    "upgradeUsage": {
+        "message": "You have used $COUNT$ pages on the free plan.",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "5/5"
+            }
+        }
+    },
+    "upgradeBody": {
+        "message": "Upgrade to Pro for unlimited pages and sync across all your devices."
+    },
+    "upgradeCta": {
+        "message": "Upgrade to Pro"
+    },
+    "upgradeLater": {
+        "message": "Maybe later"
+    },
+    "featureLockedTitle": {
+        "message": "Unlock the $FEATURE$",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody": {
+        "message": "The $FEATURE$ is available exclusively on the Pro plan.",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody2": {
+        "message": "Upgrade to Pro to access all advanced tools and sync across devices."
+    },
+    "bannerFreePlan": {
+        "message": "Drawings not synced on the free plan"
+    },
+    "bannerUpgrade": {
+        "message": "Upgrade"
+    },
+    "bannerWelcome": {
+        "message": "New to JotLayer? Read our guide."
+    },
+    "bannerReadGuide": {
+        "message": "Read guide"
+    },
+    "bannerRate": {
+        "message": "Enjoying JotLayer? Please rate us!"
+    },
+    "bannerRateCta": {
+        "message": "Rate us"
+    },
+    "confirmClear": {
+        "message": "Are you sure you want to clear all drawings and text boxes?"
+    },
+    "textPlaceholder": {
+        "message": "Type here..."
+    },
+    "toastNotConfigured": {
+        "message": "JotLayer is not configured (missing app URL)."
+    },
+    "toastBoardFailed": {
+        "message": "Could not create board. Please try again."
+    },
+    "toastInsertFailed": {
+        "message": "Could not insert board. Please try again."
+    },
+    "toastBoardInserted": {
+        "message": "Drawing board inserted"
+    },
+    "toastClipboard": {
+        "message": "Board link copied. Paste it on a Notion line, then choose Create embed."
+    },
+    "toastBoardManual": {
+        "message": "Board created. Copy this link and embed it:"
+    },
+    "popupLoading": {
+        "message": "Loading..."
+    },
+    "popupSignInSubtitle": {
+        "message": "Sign in to sync your drawings"
+    },
+    "popupBadgeFree": {
+        "message": "Free"
+    },
+    "popupBadgePro": {
+        "message": "Pro"
+    },
+    "popupBadgeLifetime": {
+        "message": "Lifetime"
+    },
+    "popupRefreshTitle": {
+        "message": "Refresh subscription status"
+    },
+    "popupTour": {
+        "message": "Show me around"
+    },
+    "popupFeedback": {
+        "message": "Send feedback"
+    },
+    "popupSignOut": {
+        "message": "Sign out"
+    },
+    "popupFeedbackQuestion": {
+        "message": "How is your experience?"
+    },
+    "popupFeedbackPlaceholder": {
+        "message": "Tell us what you think..."
+    },
+    "popupCancel": {
+        "message": "Cancel"
+    },
+    "popupRetry": {
+        "message": "Retry"
+    },
+    "popupUnlimited": {
+        "message": "Unlimited pages and boards"
+    },
+    "popupUsage": {
+        "message": "$USED$/$LIMIT$ pages and boards used",
+        "placeholders": {
+            "used": {
+                "content": "$1",
+                "example": "3"
+            },
+            "limit": {
+                "content": "$2",
+                "example": "5"
+            }
+        }
+    },
+    "popupRefreshing": {
+        "message": "Refreshing..."
+    },
+    "popupSending": {
+        "message": "Sending..."
+    },
+    "popupSent": {
+        "message": "Sent!"
+    },
+    "popupFailed": {
+        "message": "Failed"
+    },
+    "popupError": {
+        "message": "Error"
+    },
+    "popupReloadNeeded": {
+        "message": "Reload extension needed"
+    },
+    "popupReloadHint": {
+        "message": "Please go to chrome://extensions and reload JotLayer."
+    },
+    "popupErrorAuth": {
+        "message": "Failed to check authentication status"
+    },
+    "popupErrorSignIn": {
+        "message": "Failed to sign in. Please try again."
+    },
+    "popupErrorSignOut": {
+        "message": "Failed to sign out"
+    },
+    "popupOpenNotion": {
+        "message": "Open a Notion page first"
+    },
+    "handleDeleteText": {
+        "message": "Delete text box"
+    },
+    "handleMoveText": {
+        "message": "Move text box"
+    },
+    "handleMoveRect": {
+        "message": "Move rectangle"
+    },
+    "handleDeleteRect": {
+        "message": "Delete rectangle"
+    },
+    "toolCursor": {
+        "message": "Cursor"
+    },
+    "tourCursorBody": {
+        "message": "Click Cursor to turn off every drawing tool and use Notion normally. Open links, select text and navigate the page without drawing. Your annotations stay saved. You can still click an active tool again to turn it off."
+    },
+    "cursorUpdateTitle": {
+        "message": "New: navigate with Cursor"
+    },
+    "cursorUpdateCta": {
+        "message": "Try cursor mode"
+    },
+    "updateFeaturesTitle": {
+        "message": "New in JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Use Cursor to turn off drawing tools and click, select text or navigate Notion. Your drawings stay saved."
+    },
+    "updateBoardBody": {
+        "message": "Want a separate canvas? Click Drawing board in the toolbar to insert an Excalidraw board into your Notion page. Draw shapes, add text and images, and keep editing inside the embedded board. Changes save automatically."
     }
 }

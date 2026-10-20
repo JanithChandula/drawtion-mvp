@@ -4,5 +4,448 @@
     },
     "extensionDescription": {
         "message": "墨迹随页面滚动的 Notion 绘图工具。在任何 Notion 页面上手写、注释和素描——然后导出为 PDF 或 PNG。"
+    },
+    "tourStep": {
+        "message": "第 $CURRENT$ 步，共 $TOTAL$ 步",
+        "placeholders": {
+            "current": {
+                "content": "$1",
+                "example": "3"
+            },
+            "total": {
+                "content": "$2",
+                "example": "13"
+            }
+        }
+    },
+    "tourNext": {
+        "message": "下一步"
+    },
+    "tourBack": {
+        "message": "上一步"
+    },
+    "tourSkip": {
+        "message": "跳过"
+    },
+    "tourClose": {
+        "message": "关闭导览"
+    },
+    "tourWelcomeTitle": {
+        "message": "欢迎使用 JotLayer"
+    },
+    "tourWelcomeBody": {
+        "message": "直接在 Notion 页面上绘图、划重点和批注；需要更大空间时，还可以插入完整的画板。下面快速介绍一下工具栏。"
+    },
+    "tourWelcomeCta": {
+        "message": "带我看看"
+    },
+    "tourToolbarTitle": {
+        "message": "你的工具栏"
+    },
+    "tourToolbarBody": {
+        "message": "这个悬浮工具栏会出现在每个 Notion 页面上。拖动它的背景即可移到任意位置，按钮依然可以点击。你画的所有内容都会保存到该页面，下次回来时依旧在。"
+    },
+    "tourPenTitle": {
+        "message": "画笔"
+    },
+    "tourPenBody": {
+        "message": "自由手绘。点击后即可开始绘制，并打开设置面板：25 种预设颜色、自定义取色器和粗细滑块。这里选择的颜色同样适用于箭头和文字工具。"
+    },
+    "tourArrowTitle": {
+        "message": "箭头"
+    },
+    "tourArrowBody": {
+        "message": "按住并拖动即可画出直线箭头，松手的位置就是箭头指向。它沿用画笔的颜色和粗细，想要更粗的线条请先在画笔中设置。"
+    },
+    "tourEraserTitle": {
+        "message": "橡皮擦"
+    },
+    "tourEraserBody": {
+        "message": "拖动到哪里，就擦除哪里的画笔、箭头和荧光笔笔迹。粗细滑块此时用于调节橡皮擦的宽度，启用期间颜色区域会隐藏。文本框和矩形不会被擦掉，它们各自有删除按钮。"
+    },
+    "tourTextTitle": {
+        "message": "文字"
+    },
+    "tourTextBody": {
+        "message": "在页面任意位置点击即可放置文本框并开始输入。将鼠标移到文本框上，会出现用于拖动的蓝色手柄和用于删除的红色 ×。文字会使用面板中选定的颜色。"
+    },
+    "tourRectangleTitle": {
+        "message": "矩形"
+    },
+    "tourRectangleBody": {
+        "message": "拖动即可画出方框，框住页面的某一部分。面板中会出现填充样式选项：「边框」只显示轮廓，「实心」则填充整块。将鼠标移到已画好的矩形上，可用四角手柄调整大小、用手柄移动、点 × 删除。"
+    },
+    "tourHighlighterTitle": {
+        "message": "荧光笔"
+    },
+    "tourHighlighterBody": {
+        "message": "宽而半透明的笔迹，可以突出文字又不会遮住它。它的粗细与画笔分开记忆，来回切换时两者的线宽都会保留。"
+    },
+    "tourBoardTitle": {
+        "message": "画板"
+    },
+    "tourBoardBody": {
+        "message": "第二种绘制方式。它会创建一个完整的 Excalidraw 画板，并以 Notion 原生嵌入块的形式插入页面，提供充足的画布空间来放置图形、箭头、文字和图片。画板会自动保存，因此任何能打开该页面的人都能看到最新版本。"
+    },
+    "tourShareTitle": {
+        "message": "分享与导出"
+    },
+    "tourShareBody": {
+        "message": "有两种导出方式。「将页面导出为 PDF」会输出整个 Notion 页面以及上面的绘图；「将可视区域保存为图片」则把当前屏幕上看到的内容保存为 PNG。"
+    },
+    "tourClearTitle": {
+        "message": "清空页面"
+    },
+    "tourClearBody": {
+        "message": "清除本页面上的所有笔迹、文本框和矩形，并删除已保存的副本。操作前会先确认，但无法撤销。如果只想擦掉一部分，请使用橡皮擦。"
+    },
+    "tourHideTitle": {
+        "message": "隐藏工具栏"
+    },
+    "tourHideBody": {
+        "message": "只想安静阅读时，可以把工具栏收起来。你的绘图会原样留在页面上。随时可以通过 Chrome 工具栏中的 JotLayer 图标重新打开。"
+    },
+    "tourFinishTitle": {
+        "message": "导览到此结束"
+    },
+    "tourFinishBody": {
+        "message": "工具栏上的所有工具你都看过了。挑一个开始在这个页面上做标注吧。你画的内容会自动保存，下次回来时依然在。想再看一遍？随时可以通过 Chrome 工具栏中的 JotLayer 图标重新播放本导览。"
+    },
+    "tourFinishCta": {
+        "message": "开始绘制"
+    },
+    "rateDialogLabel": {
+        "message": "为 JotLayer 评分"
+    },
+    "rateTitle": {
+        "message": "你会给 JotLayer 打几分？"
+    },
+    "rateBody": {
+        "message": "你的评价对我们很重要，也是其他人发现 JotLayer 的主要途径。提交后会打开 Chrome 应用商店，方便你直接发表评价。"
+    },
+    "rateSubmit": {
+        "message": "提交"
+    },
+    "rateSubmitting": {
+        "message": "谢谢！"
+    },
+    "rateClose": {
+        "message": "关闭"
+    },
+    "rateStarsLabel": {
+        "message": "评分"
+    },
+    "rateStarOne": {
+        "message": "1 星"
+    },
+    "rateStarMany": {
+        "message": "$COUNT$ 星",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "4"
+            }
+        }
+    },
+    "promoTitle": {
+        "message": "页边空白不够用了？"
+    },
+    "promoBody": {
+        "message": "SidePDF 可以把页面本身撑开，让你在任意位置插入空白继续书写。所有内容都会保存回 PDF 中。"
+    },
+    "promoCta": {
+        "message": "获取 SidePDF"
+    },
+    "promoDismiss": {
+        "message": "关闭"
+    },
+    "toolPen": {
+        "message": "画笔设置"
+    },
+    "toolArrow": {
+        "message": "箭头工具"
+    },
+    "toolEraser": {
+        "message": "橡皮擦"
+    },
+    "toolText": {
+        "message": "文字工具"
+    },
+    "toolRectangle": {
+        "message": "矩形工具"
+    },
+    "toolHighlighter": {
+        "message": "荧光笔"
+    },
+    "toolBoard": {
+        "message": "在页面中插入画板"
+    },
+    "toolClear": {
+        "message": "清除所有绘图"
+    },
+    "toolShare": {
+        "message": "分享"
+    },
+    "toolCloseToolbar": {
+        "message": "关闭工具栏"
+    },
+    "panelColor": {
+        "message": "颜色"
+    },
+    "panelCustom": {
+        "message": "自定义"
+    },
+    "panelCustomColorTitle": {
+        "message": "自定义颜色"
+    },
+    "panelFillStyle": {
+        "message": "填充样式"
+    },
+    "panelFillBorder": {
+        "message": "边框"
+    },
+    "panelFillSolid": {
+        "message": "实心"
+    },
+    "panelThickness": {
+        "message": "粗细"
+    },
+    "panelThin": {
+        "message": "细"
+    },
+    "panelThick": {
+        "message": "粗"
+    },
+    "panelWidthTitle": {
+        "message": "画笔和橡皮擦的粗细"
+    },
+    "sharePdfTitle": {
+        "message": "将页面导出为 PDF"
+    },
+    "sharePdfDesc": {
+        "message": "包含绘图的整页"
+    },
+    "shareImageTitle": {
+        "message": "将可视区域保存为图片"
+    },
+    "shareImageDesc": {
+        "message": "当前可见区域的 PNG"
+    },
+    "loginBody": {
+        "message": "登录后即可在 Notion 页面上绘图，并在各设备间同步"
+    },
+    "loginButton": {
+        "message": "使用 Google 登录"
+    },
+    "loginSigningIn": {
+        "message": "正在登录..."
+    },
+    "loginFailed": {
+        "message": "登录失败，请重试"
+    },
+    "upgradeTitle": {
+        "message": "已达页面上限"
+    },
+    "upgradeUsage": {
+        "message": "你已使用免费方案的 $COUNT$ 个页面。",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "5/5"
+            }
+        }
+    },
+    "upgradeBody": {
+        "message": "升级到 Pro，即可享受无限页面并在所有设备间同步。"
+    },
+    "upgradeCta": {
+        "message": "升级到 Pro"
+    },
+    "upgradeLater": {
+        "message": "以后再说"
+    },
+    "featureLockedTitle": {
+        "message": "解锁$FEATURE$",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody": {
+        "message": "$FEATURE$仅在 Pro 方案中提供。",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody2": {
+        "message": "升级到 Pro，即可使用全部高级工具并在各设备间同步。"
+    },
+    "bannerFreePlan": {
+        "message": "免费方案不会同步绘图"
+    },
+    "bannerUpgrade": {
+        "message": "升级"
+    },
+    "bannerWelcome": {
+        "message": "第一次使用 JotLayer？看看我们的指南。"
+    },
+    "bannerReadGuide": {
+        "message": "阅读指南"
+    },
+    "bannerRate": {
+        "message": "喜欢 JotLayer 吗？欢迎给我们评分！"
+    },
+    "bannerRateCta": {
+        "message": "去评分"
+    },
+    "confirmClear": {
+        "message": "确定要清除本页的所有绘图和文本框吗？"
+    },
+    "textPlaceholder": {
+        "message": "在此输入..."
+    },
+    "toastNotConfigured": {
+        "message": "JotLayer 尚未配置（缺少应用 URL）。"
+    },
+    "toastBoardFailed": {
+        "message": "无法创建画板，请重试。"
+    },
+    "toastInsertFailed": {
+        "message": "无法插入画板，请重试。"
+    },
+    "toastBoardInserted": {
+        "message": "已插入画板"
+    },
+    "toastClipboard": {
+        "message": "已复制画板链接。粘贴到 Notion 的某一行，然后选择「创建嵌入」。"
+    },
+    "toastBoardManual": {
+        "message": "画板已创建。复制以下链接并嵌入："
+    },
+    "popupLoading": {
+        "message": "加载中..."
+    },
+    "popupSignInSubtitle": {
+        "message": "登录后即可同步你的绘图"
+    },
+    "popupBadgeFree": {
+        "message": "免费"
+    },
+    "popupBadgePro": {
+        "message": "Pro"
+    },
+    "popupBadgeLifetime": {
+        "message": "永久"
+    },
+    "popupRefreshTitle": {
+        "message": "刷新订阅状态"
+    },
+    "popupTour": {
+        "message": "带我看看"
+    },
+    "popupFeedback": {
+        "message": "发送反馈"
+    },
+    "popupSignOut": {
+        "message": "退出登录"
+    },
+    "popupFeedbackQuestion": {
+        "message": "使用体验如何？"
+    },
+    "popupFeedbackPlaceholder": {
+        "message": "告诉我们你的想法..."
+    },
+    "popupCancel": {
+        "message": "取消"
+    },
+    "popupRetry": {
+        "message": "重试"
+    },
+    "popupUnlimited": {
+        "message": "页面和画板无限制"
+    },
+    "popupUsage": {
+        "message": "已使用 $USED$/$LIMIT$ 个页面和画板",
+        "placeholders": {
+            "used": {
+                "content": "$1",
+                "example": "3"
+            },
+            "limit": {
+                "content": "$2",
+                "example": "5"
+            }
+        }
+    },
+    "popupRefreshing": {
+        "message": "正在刷新..."
+    },
+    "popupSending": {
+        "message": "正在发送..."
+    },
+    "popupSent": {
+        "message": "已发送！"
+    },
+    "popupFailed": {
+        "message": "失败"
+    },
+    "popupError": {
+        "message": "出错了"
+    },
+    "popupReloadNeeded": {
+        "message": "需要重新加载扩展"
+    },
+    "popupReloadHint": {
+        "message": "请打开 chrome://extensions 并重新加载 JotLayer。"
+    },
+    "popupErrorAuth": {
+        "message": "无法检查登录状态"
+    },
+    "popupErrorSignIn": {
+        "message": "登录失败，请重试。"
+    },
+    "popupErrorSignOut": {
+        "message": "退出登录失败"
+    },
+    "popupOpenNotion": {
+        "message": "请先打开一个 Notion 页面"
+    },
+    "handleDeleteText": {
+        "message": "删除文本框"
+    },
+    "handleMoveText": {
+        "message": "移动文本框"
+    },
+    "handleMoveRect": {
+        "message": "移动矩形"
+    },
+    "handleDeleteRect": {
+        "message": "删除矩形"
+    },
+    "toolCursor": {
+        "message": "光标"
+    },
+    "tourCursorBody": {
+        "message": "点击光标可关闭所有绘图工具，正常使用 Notion。打开链接、选择文字和浏览页面时不会误画。你的批注仍然保留。也可以再次点击当前工具将其关闭。"
+    },
+    "cursorUpdateTitle": {
+        "message": "新功能：使用光标浏览页面"
+    },
+    "cursorUpdateCta": {
+        "message": "试用光标模式"
+    },
+    "updateFeaturesTitle": {
+        "message": "JotLayer 新功能"
+    },
+    "updateCursorBody": {
+        "message": "选择光标即可关闭绘图工具，在 Notion 中点击、选择文字和浏览页面。你的绘图仍然保留。"
+    },
+    "updateBoardBody": {
+        "message": "需要独立的画布？点击工具栏中的画板，即可在 Notion 页面中插入 Excalidraw 画板。绘制图形、添加文字和图片，并直接在嵌入的画板中继续编辑。更改会自动保存。"
     }
 }

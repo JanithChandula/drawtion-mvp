@@ -4,5 +4,448 @@
     },
     "extensionDescription": {
         "message": "Ferramenta de desenho para Notion onde a tinta rola com sua página. Escreva à mão, anote e desenhe. Exporte como PDF ou PNG."
+    },
+    "tourStep": {
+        "message": "Etapa $CURRENT$ de $TOTAL$",
+        "placeholders": {
+            "current": {
+                "content": "$1",
+                "example": "3"
+            },
+            "total": {
+                "content": "$2",
+                "example": "13"
+            }
+        }
+    },
+    "tourNext": {
+        "message": "Avançar"
+    },
+    "tourBack": {
+        "message": "Voltar"
+    },
+    "tourSkip": {
+        "message": "Pular"
+    },
+    "tourClose": {
+        "message": "Fechar o tour"
+    },
+    "tourWelcomeTitle": {
+        "message": "Boas-vindas ao JotLayer"
+    },
+    "tourWelcomeBody": {
+        "message": "Desenhe, destaque e faça anotações direto nas suas páginas do Notion e insira quadros de desenho completos quando precisar de mais espaço. Aqui vai um tour rápido pela barra de ferramentas."
+    },
+    "tourWelcomeCta": {
+        "message": "Quero conhecer"
+    },
+    "tourToolbarTitle": {
+        "message": "Sua barra de ferramentas"
+    },
+    "tourToolbarBody": {
+        "message": "Esta barra flutuante acompanha você em todas as páginas do Notion. Arraste-a para onde quiser pelo fundo; os botões continuam clicáveis. Tudo o que você desenha fica salvo naquela página e reaparece quando você volta."
+    },
+    "tourPenTitle": {
+        "message": "Caneta"
+    },
+    "tourPenBody": {
+        "message": "Traço à mão livre. Ao clicar, o desenho começa e o painel de ajustes abre: 25 cores predefinidas, um seletor de cor personalizada e um controle de espessura. A cor escolhida aqui também vale para a seta e o texto."
+    },
+    "tourArrowTitle": {
+        "message": "Seta"
+    },
+    "tourArrowBody": {
+        "message": "Pressione e arraste para desenhar uma seta reta; a ponta fica onde você soltar. Ela usa a cor e a espessura da caneta, então ajuste isso antes se quiser um traço mais forte."
+    },
+    "tourEraserTitle": {
+        "message": "Borracha"
+    },
+    "tourEraserBody": {
+        "message": "Apaga traços de caneta, seta e marca-texto por onde você arrastar. O controle de espessura vira a largura da borracha, e a seção de cores fica oculta enquanto ela está ativa. Caixas de texto e retângulos não são afetados: eles têm o próprio botão de excluir."
+    },
+    "tourTextTitle": {
+        "message": "Texto"
+    },
+    "tourTextBody": {
+        "message": "Clique em qualquer ponto da página para inserir uma caixa de texto e começar a digitar. Ao passar o cursor, aparecem uma alça azul para mover e um × vermelho para excluir. O texto assume a cor selecionada no painel."
+    },
+    "tourRectangleTitle": {
+        "message": "Retângulo"
+    },
+    "tourRectangleBody": {
+        "message": "Arraste para desenhar um quadro em torno de parte da página. O painel ganha a opção de estilo de preenchimento: Borda para apenas o contorno e Sólido para um bloco preenchido. Ao passar o cursor sobre um retângulo pronto, aparecem alças nos cantos para redimensionar, uma alça para mover e um × para remover."
+    },
+    "tourHighlighterTitle": {
+        "message": "Marca-texto"
+    },
+    "tourHighlighterBody": {
+        "message": "Um traço largo e translúcido para destacar o texto sem escondê-lo. Ele guarda a própria espessura, separada da caneta, então alternar entre os dois preserva as duas larguras."
+    },
+    "tourBoardTitle": {
+        "message": "Quadro de desenho"
+    },
+    "tourBoardBody": {
+        "message": "A segunda forma de desenhar. Cria um quadro completo do Excalidraw e o insere na página como um bloco de incorporação nativo do Notion, com espaço de verdade para formas, setas, texto e imagens. O quadro se salva sozinho, então quem puder abrir a página vê sempre a versão mais recente."
+    },
+    "tourShareTitle": {
+        "message": "Compartilhar e exportar"
+    },
+    "tourShareBody": {
+        "message": "Duas formas de levar seu trabalho embora. “Exportar página como PDF” imprime a página inteira do Notion com o seu desenho por cima; “Salvar visualização como imagem” captura um PNG só do que está na tela agora."
+    },
+    "tourClearTitle": {
+        "message": "Limpar a página"
+    },
+    "tourClearBody": {
+        "message": "Apaga todos os traços, caixas de texto e retângulos desta página e exclui a cópia salva. Você recebe uma confirmação antes, mas não dá para desfazer. Use a borracha se quiser tirar só uma parte."
+    },
+    "tourHideTitle": {
+        "message": "Ocultar a barra"
+    },
+    "tourHideBody": {
+        "message": "Guarda a barra de ferramentas quando você só quer ler. Seu desenho continua na página, intacto. Traga a barra de volta quando quiser pelo ícone do JotLayer na barra do Chrome."
+    },
+    "tourFinishTitle": {
+        "message": "Fim do tour"
+    },
+    "tourFinishBody": {
+        "message": "Você já conhece todas as ferramentas da barra. Escolha uma e comece a anotar esta página. Tudo o que você desenhar é salvo automaticamente e estará esperando quando você voltar. Quer rever? Repita este tour quando quiser pelo ícone do JotLayer na barra do Chrome."
+    },
+    "tourFinishCta": {
+        "message": "Começar a desenhar"
+    },
+    "rateDialogLabel": {
+        "message": "Avaliar o JotLayer"
+    },
+    "rateTitle": {
+        "message": "Como você avalia o JotLayer?"
+    },
+    "rateBody": {
+        "message": "Sua avaliação é muito importante para nós. É a principal forma de outras pessoas descobrirem o JotLayer. Ao enviar, a Chrome Web Store abre para você publicá-la."
+    },
+    "rateSubmit": {
+        "message": "Enviar"
+    },
+    "rateSubmitting": {
+        "message": "Obrigado!"
+    },
+    "rateClose": {
+        "message": "Fechar"
+    },
+    "rateStarsLabel": {
+        "message": "Avaliação"
+    },
+    "rateStarOne": {
+        "message": "1 estrela"
+    },
+    "rateStarMany": {
+        "message": "$COUNT$ estrelas",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "4"
+            }
+        }
+    },
+    "promoTitle": {
+        "message": "Ficou sem margem?"
+    },
+    "promoBody": {
+        "message": "O SidePDF aumenta a própria página, então você abre espaço em branco onde quiser e continua escrevendo. Tudo é salvo de volta no PDF."
+    },
+    "promoCta": {
+        "message": "Baixar o SidePDF"
+    },
+    "promoDismiss": {
+        "message": "Dispensar"
+    },
+    "toolPen": {
+        "message": "Configurações da caneta"
+    },
+    "toolArrow": {
+        "message": "Ferramenta seta"
+    },
+    "toolEraser": {
+        "message": "Borracha"
+    },
+    "toolText": {
+        "message": "Ferramenta texto"
+    },
+    "toolRectangle": {
+        "message": "Ferramenta retângulo"
+    },
+    "toolHighlighter": {
+        "message": "Marca-texto"
+    },
+    "toolBoard": {
+        "message": "Inserir um quadro de desenho na página"
+    },
+    "toolClear": {
+        "message": "Apagar todos os desenhos"
+    },
+    "toolShare": {
+        "message": "Compartilhar"
+    },
+    "toolCloseToolbar": {
+        "message": "Fechar a barra de ferramentas"
+    },
+    "panelColor": {
+        "message": "Cor"
+    },
+    "panelCustom": {
+        "message": "Personalizada"
+    },
+    "panelCustomColorTitle": {
+        "message": "Cor personalizada"
+    },
+    "panelFillStyle": {
+        "message": "Estilo de preenchimento"
+    },
+    "panelFillBorder": {
+        "message": "Borda"
+    },
+    "panelFillSolid": {
+        "message": "Sólido"
+    },
+    "panelThickness": {
+        "message": "Espessura"
+    },
+    "panelThin": {
+        "message": "Fino"
+    },
+    "panelThick": {
+        "message": "Grosso"
+    },
+    "panelWidthTitle": {
+        "message": "Espessura da caneta e da borracha"
+    },
+    "sharePdfTitle": {
+        "message": "Exportar página como PDF"
+    },
+    "sharePdfDesc": {
+        "message": "Página inteira com o seu desenho"
+    },
+    "shareImageTitle": {
+        "message": "Salvar visualização como imagem"
+    },
+    "shareImageDesc": {
+        "message": "PNG da área visível"
+    },
+    "loginBody": {
+        "message": "Faça login para começar a desenhar nas suas páginas do Notion e sincronizar entre dispositivos"
+    },
+    "loginButton": {
+        "message": "Fazer login com o Google"
+    },
+    "loginSigningIn": {
+        "message": "Fazendo login..."
+    },
+    "loginFailed": {
+        "message": "Falha no login. Tente novamente"
+    },
+    "upgradeTitle": {
+        "message": "Limite de páginas atingido"
+    },
+    "upgradeUsage": {
+        "message": "Você já usou $COUNT$ páginas do plano gratuito.",
+        "placeholders": {
+            "count": {
+                "content": "$1",
+                "example": "5/5"
+            }
+        }
+    },
+    "upgradeBody": {
+        "message": "Mude para o Pro e tenha páginas ilimitadas e sincronização em todos os seus dispositivos."
+    },
+    "upgradeCta": {
+        "message": "Mudar para o Pro"
+    },
+    "upgradeLater": {
+        "message": "Talvez depois"
+    },
+    "featureLockedTitle": {
+        "message": "Desbloquear $FEATURE$",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody": {
+        "message": "$FEATURE$ está disponível apenas no plano Pro.",
+        "placeholders": {
+            "feature": {
+                "content": "$1",
+                "example": "Arrow tool"
+            }
+        }
+    },
+    "featureLockedBody2": {
+        "message": "Mude para o Pro para usar todas as ferramentas avançadas e sincronizar entre dispositivos."
+    },
+    "bannerFreePlan": {
+        "message": "Os desenhos não são sincronizados no plano gratuito"
+    },
+    "bannerUpgrade": {
+        "message": "Fazer upgrade"
+    },
+    "bannerWelcome": {
+        "message": "Novo no JotLayer? Leia nosso guia."
+    },
+    "bannerReadGuide": {
+        "message": "Ler o guia"
+    },
+    "bannerRate": {
+        "message": "Gostando do JotLayer? Avalie a gente!"
+    },
+    "bannerRateCta": {
+        "message": "Avaliar"
+    },
+    "confirmClear": {
+        "message": "Tem certeza de que quer apagar todos os desenhos e caixas de texto?"
+    },
+    "textPlaceholder": {
+        "message": "Digite aqui..."
+    },
+    "toastNotConfigured": {
+        "message": "O JotLayer não está configurado (falta a URL do aplicativo)."
+    },
+    "toastBoardFailed": {
+        "message": "Não foi possível criar o quadro. Tente novamente."
+    },
+    "toastInsertFailed": {
+        "message": "Não foi possível inserir o quadro. Tente novamente."
+    },
+    "toastBoardInserted": {
+        "message": "Quadro de desenho inserido"
+    },
+    "toastClipboard": {
+        "message": "Link do quadro copiado. Cole em uma linha do Notion e escolha “Criar incorporação”."
+    },
+    "toastBoardManual": {
+        "message": "Quadro criado. Copie este link e incorpore:"
+    },
+    "popupLoading": {
+        "message": "Carregando..."
+    },
+    "popupSignInSubtitle": {
+        "message": "Faça login para sincronizar seus desenhos"
+    },
+    "popupBadgeFree": {
+        "message": "Gratuito"
+    },
+    "popupBadgePro": {
+        "message": "Pro"
+    },
+    "popupBadgeLifetime": {
+        "message": "Vitalício"
+    },
+    "popupRefreshTitle": {
+        "message": "Atualizar o status da assinatura"
+    },
+    "popupTour": {
+        "message": "Quero conhecer"
+    },
+    "popupFeedback": {
+        "message": "Enviar feedback"
+    },
+    "popupSignOut": {
+        "message": "Sair"
+    },
+    "popupFeedbackQuestion": {
+        "message": "Como está sendo sua experiência?"
+    },
+    "popupFeedbackPlaceholder": {
+        "message": "Conte o que você achou..."
+    },
+    "popupCancel": {
+        "message": "Cancelar"
+    },
+    "popupRetry": {
+        "message": "Tentar novamente"
+    },
+    "popupUnlimited": {
+        "message": "Páginas e quadros ilimitados"
+    },
+    "popupUsage": {
+        "message": "$USED$/$LIMIT$ páginas e quadros usados",
+        "placeholders": {
+            "used": {
+                "content": "$1",
+                "example": "3"
+            },
+            "limit": {
+                "content": "$2",
+                "example": "5"
+            }
+        }
+    },
+    "popupRefreshing": {
+        "message": "Atualizando..."
+    },
+    "popupSending": {
+        "message": "Enviando..."
+    },
+    "popupSent": {
+        "message": "Enviado!"
+    },
+    "popupFailed": {
+        "message": "Falhou"
+    },
+    "popupError": {
+        "message": "Erro"
+    },
+    "popupReloadNeeded": {
+        "message": "É preciso recarregar a extensão"
+    },
+    "popupReloadHint": {
+        "message": "Acesse chrome://extensions e recarregue o JotLayer."
+    },
+    "popupErrorAuth": {
+        "message": "Não foi possível verificar o status de autenticação"
+    },
+    "popupErrorSignIn": {
+        "message": "Não foi possível fazer login. Tente novamente."
+    },
+    "popupErrorSignOut": {
+        "message": "Não foi possível sair"
+    },
+    "popupOpenNotion": {
+        "message": "Abra uma página do Notion primeiro"
+    },
+    "handleDeleteText": {
+        "message": "Excluir a caixa de texto"
+    },
+    "handleMoveText": {
+        "message": "Mover a caixa de texto"
+    },
+    "handleMoveRect": {
+        "message": "Mover o retângulo"
+    },
+    "handleDeleteRect": {
+        "message": "Excluir o retângulo"
+    },
+    "toolCursor": {
+        "message": "Cursor"
+    },
+    "tourCursorBody": {
+        "message": "Clique em Cursor para desativar todas as ferramentas de desenho e usar o Notion normalmente. Abra links, selecione texto e navegue sem desenhar. Suas anotações continuam salvas. Você também pode clicar novamente na ferramenta ativa para desativá-la."
+    },
+    "cursorUpdateTitle": {
+        "message": "Novidade: navegue com o cursor"
+    },
+    "cursorUpdateCta": {
+        "message": "Experimentar o cursor"
+    },
+    "updateFeaturesTitle": {
+        "message": "Novidades do JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Use Cursor para desativar as ferramentas de desenho e clicar, selecionar texto ou navegar pelo Notion. Seus desenhos continuam salvos."
+    },
+    "updateBoardBody": {
+        "message": "Quer uma tela separada? Clique em Quadro de desenho na barra para inserir um quadro do Excalidraw na sua página do Notion. Desenhe formas, adicione texto e imagens e continue editando dentro do quadro incorporado. As alterações são salvas automaticamente."
     }
 }

@@ -13,7 +13,7 @@
     <!-- Loading State -->
     <div id="loading-state" class="state">
       <div class="loader"></div>
-      <p>Loading...</p>
+      <p data-i18n="popupLoading">Loading...</p>
     </div>
 
     <!-- Signed Out State -->
@@ -21,7 +21,7 @@
       <div class="header">
         <img src="icon.png" alt="Drawtion" style="width: 48px; height: 48px; margin-bottom: 12px;">
         <h1>JotLayer</h1>
-        <p class="subtitle">Sign in to sync your drawings</p>
+        <p class="subtitle" data-i18n="popupSignInSubtitle">Sign in to sync your drawings</p>
       </div>
       <button id="sign-in-btn" class="google-btn">
         <svg viewBox="0 0 24 24" width="18" height="18">
@@ -34,7 +34,7 @@
           <path fill="#EA4335"
             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
         </svg>
-        Sign in with Google
+        <span data-i18n="loginButton">Sign in with Google</span>
       </button>
     </div>
 
@@ -50,19 +50,19 @@
           <p id="user-name" class="user-name"></p>
           <p id="user-email" class="user-email"></p>
         </div>
-        <span id="subscription-badge" class="subscription-badge free">Free</span>
+        <span id="subscription-badge" class="subscription-badge free" data-i18n="popupBadgeFree">Free</span>
       </div>
 
       <!-- Subscription Status -->
       <div id="subscription-section" class="subscription-section">
         <div class="usage-header">
           <div id="usage-indicator" class="usage-indicator">
-            <span id="usage-text">Loading...</span>
+            <span id="usage-text" data-i18n="popupLoading">Loading...</span>
             <div class="usage-bar">
               <div id="usage-fill" class="usage-fill" style="width: 0%"></div>
             </div>
           </div>
-          <button id="refresh-btn" class="refresh-btn" title="Refresh subscription status">
+          <button id="refresh-btn" class="refresh-btn" data-i18n-title="popupRefreshTitle" title="Refresh subscription status">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
               <path
                 d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
@@ -73,54 +73,64 @@
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
             <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
           </svg>
-          Upgrade to Pro
+          <span data-i18n="upgradeCta">Upgrade to Pro</span>
         </button>
       </div>
+
+      <button id="tour-btn" class="feedback-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.2-2.4 3.7" />
+          <path d="M12 17.2h.01" />
+        </svg>
+        <span data-i18n="popupTour">Show Me Around</span>
+      </button>
 
       <button id="feedback-btn" class="feedback-btn">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
           <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" />
         </svg>
-        Send Feedback
+        <span data-i18n="popupFeedback">Send Feedback</span>
       </button>
 
       <button id="rate-us-btn" class="rate-us-btn">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
           <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
         </svg>
-        Rate Us
+        <span data-i18n="bannerRateCta">Rate Us</span>
       </button>
 
       <div style="margin-top: 12px;"></div>
-      <button id="sign-out-btn" class="sign-out-btn">Sign Out</button>
+      <button id="sign-out-btn" class="sign-out-btn" data-i18n="popupSignOut">Sign Out</button>
     </div>
 
     <!-- Feedback Modal -->
     <div id="feedback-modal" class="modal">
       <div class="modal-content">
         <div class="modal-header">
-          <h2>Send Feedback</h2>
-          <p>How is your experience?</p>
+          <h2 data-i18n="popupFeedback">Send Feedback</h2>
+          <p data-i18n="popupFeedbackQuestion">How is your experience?</p>
         </div>
 
         <div class="star-rating">
           <input type="radio" id="star5" name="rating" value="5">
-          <label for="star5" title="5 stars"></label>
+          <label for="star5" data-i18n-title="rateStarMany" data-i18n-arg="5" title="5 stars"></label>
           <input type="radio" id="star4" name="rating" value="4">
-          <label for="star4" title="4 stars"></label>
+          <label for="star4" data-i18n-title="rateStarMany" data-i18n-arg="4" title="4 stars"></label>
           <input type="radio" id="star3" name="rating" value="3">
-          <label for="star3" title="3 stars"></label>
+          <label for="star3" data-i18n-title="rateStarMany" data-i18n-arg="3" title="3 stars"></label>
           <input type="radio" id="star2" name="rating" value="2">
-          <label for="star2" title="2 stars"></label>
+          <label for="star2" data-i18n-title="rateStarMany" data-i18n-arg="2" title="2 stars"></label>
           <input type="radio" id="star1" name="rating" value="1">
-          <label for="star1" title="1 star"></label>
+          <label for="star1" data-i18n-title="rateStarOne" data-i18n-arg="1" title="1 star"></label>
         </div>
 
-        <textarea id="feedback-message" class="feedback-textarea" placeholder="Tell us what you think..."></textarea>
+        <textarea id="feedback-message" class="feedback-textarea" data-i18n-placeholder="popupFeedbackPlaceholder" placeholder="Tell us what you think..."></textarea>
 
         <div class="modal-actions">
-          <button id="cancel-feedback" class="modal-btn cancel-btn">Cancel</button>
-          <button id="submit-feedback" class="modal-btn submit-btn">Submit</button>
+          <button id="cancel-feedback" class="modal-btn cancel-btn" data-i18n="popupCancel">Cancel</button>
+          <button id="submit-feedback" class="modal-btn submit-btn" data-i18n="rateSubmit">Submit</button>
         </div>
       </div>
     </div>
@@ -129,12 +139,13 @@
     <div id="error-state" class="state" style="display: none;">
       <div class="error-message">
         <p id="error-text"></p>
-        <button id="retry-btn" class="retry-btn">Retry</button>
+        <button id="retry-btn" class="retry-btn" data-i18n="popupRetry">Retry</button>
       </div>
     </div>
   </div>
 
   <script src="config.js"></script>
+  <script src="i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 
