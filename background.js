@@ -60,7 +60,16 @@ migrateLegacySession();
 
 // Handle extension install/uninstall redirects
 chrome.runtime.onInstalled.addListener((details) => {
+    if (details.reason === 'update') {
+        chrome.storage.local.get(['jotlayer_cursor_board_intro_v1']).then(stored => {
+            if (!stored.jotlayer_cursor_board_intro_v1) {
+                chrome.storage.local.set({ jotlayer_cursor_update_pending: true });
+            }
+        });
+    }
     if (details.reason === 'install') {
+        // Fresh installs learn cursor mode in the full tour.
+        chrome.storage.local.set({ jotlayer_cursor_board_intro_v1: true });
         // Open getting started page on fresh install
         chrome.tabs.create({ url: 'https://jotlayer.com/blog/getting-started' });
     }

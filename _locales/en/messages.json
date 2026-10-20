@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "Delete rectangle"
+    },
+    "toolCursor": {
+        "message": "Cursor"
+    },
+    "tourCursorBody": {
+        "message": "Click Cursor to turn off every drawing tool and use Notion normally. Open links, select text and navigate the page without drawing. Your annotations stay saved. You can still click an active tool again to turn it off."
+    },
+    "cursorUpdateTitle": {
+        "message": "New: navigate with Cursor"
+    },
+    "cursorUpdateCta": {
+        "message": "Try cursor mode"
+    },
+    "updateFeaturesTitle": {
+        "message": "New in JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Use Cursor to turn off drawing tools and click, select text or navigate Notion. Your drawings stay saved."
+    },
+    "updateBoardBody": {
+        "message": "Want a separate canvas? Click Drawing board in the toolbar to insert an Excalidraw board into your Notion page. Draw shapes, add text and images, and keep editing inside the embedded board. Changes save automatically."
     }
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "permissions": [
@@ -59,7 +59,8 @@
     {
       "resources": [
         "icon.png",
-        "sidepdf-con-128.png"
+        "sidepdf-con-128.png",
+        "tutorial.html"
       ],
       "matches": [
         "https://www.notion.so/*",

@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "Eliminar el rectángulo"
+    },
+    "toolCursor": {
+        "message": "Cursor"
+    },
+    "tourCursorBody": {
+        "message": "Haz clic en Cursor para desactivar todas las herramientas de dibujo y usar Notion normalmente. Abre enlaces, selecciona texto y navega sin dibujar. Tus anotaciones siguen guardadas. También puedes volver a pulsar la herramienta activa para desactivarla."
+    },
+    "cursorUpdateTitle": {
+        "message": "Nuevo: navega con el cursor"
+    },
+    "cursorUpdateCta": {
+        "message": "Probar el modo cursor"
+    },
+    "updateFeaturesTitle": {
+        "message": "Novedades de JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Usa Cursor para desactivar las herramientas de dibujo y hacer clic, seleccionar texto o navegar por Notion. Tus dibujos siguen guardados."
+    },
+    "updateBoardBody": {
+        "message": "¿Quieres un lienzo independiente? Pulsa Pizarra en la barra para insertar una pizarra de Excalidraw en tu página de Notion. Dibuja formas, añade texto e imágenes y sigue editando dentro de la pizarra insertada. Los cambios se guardan automáticamente."
     }
 }

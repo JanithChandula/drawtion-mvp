@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "長方形を削除"
+    },
+    "toolCursor": {
+        "message": "カーソル"
+    },
+    "tourCursorBody": {
+        "message": "カーソルをクリックすると、すべての描画ツールがオフになり、Notion を通常どおり操作できます。描画せずにリンクを開いたり、文字を選択したり、ページを移動したりできます。注釈は保存されたままです。使用中のツールをもう一度クリックしてオフにする方法も引き続き使えます。"
+    },
+    "cursorUpdateTitle": {
+        "message": "新機能：カーソルでページを操作"
+    },
+    "cursorUpdateCta": {
+        "message": "カーソルモードを試す"
+    },
+    "updateFeaturesTitle": {
+        "message": "JotLayer の新機能"
+    },
+    "updateCursorBody": {
+        "message": "カーソルを選ぶと描画ツールがオフになり、Notion でクリック、文字の選択、ページ移動ができます。描画は保存されたままです。"
+    },
+    "updateBoardBody": {
+        "message": "専用のキャンバスが必要ですか？ツールバーの描画ボードをクリックすると、Notion ページに Excalidraw ボードを挿入できます。図形を描いたり、文字や画像を追加したり、埋め込んだボード内で編集を続けたりできます。変更は自動保存されます。"
     }
 }

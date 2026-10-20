@@ -1,0 +1,6 @@
+body { margin: 0; background: #f5f4ff; color: #242331; font: 16px/1.7 system-ui, sans-serif; }
+main { max-width: 760px; margin: auto; padding: 40px 24px; }
+h1 { color: #6965db; }
+section { margin: 18px 0; padding: 24px; background: white; border-radius: 12px; }
+h2 { margin: 0 0 10px; font-size: 21px; }
+p { margin: 0; }

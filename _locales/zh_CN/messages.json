@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "删除矩形"
+    },
+    "toolCursor": {
+        "message": "光标"
+    },
+    "tourCursorBody": {
+        "message": "点击光标可关闭所有绘图工具，正常使用 Notion。打开链接、选择文字和浏览页面时不会误画。你的批注仍然保留。也可以再次点击当前工具将其关闭。"
+    },
+    "cursorUpdateTitle": {
+        "message": "新功能：使用光标浏览页面"
+    },
+    "cursorUpdateCta": {
+        "message": "试用光标模式"
+    },
+    "updateFeaturesTitle": {
+        "message": "JotLayer 新功能"
+    },
+    "updateCursorBody": {
+        "message": "选择光标即可关闭绘图工具，在 Notion 中点击、选择文字和浏览页面。你的绘图仍然保留。"
+    },
+    "updateBoardBody": {
+        "message": "需要独立的画布？点击工具栏中的画板，即可在 Notion 页面中插入 Excalidraw 画板。绘制图形、添加文字和图片，并直接在嵌入的画板中继续编辑。更改会自动保存。"
     }
 }
