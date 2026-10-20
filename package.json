@@ -1,6 +1,6 @@
 {
     "name": "jotlayer",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "description": "Draw, sketch, and annotate directly on your Notion pages. Transform your workspace into a digital whiteboard instantly.",
     "scripts": {
         "build": "esbuild background.js --bundle --outfile=background-bundle.js --format=iife --global-name=JotLayerBackground --minify"

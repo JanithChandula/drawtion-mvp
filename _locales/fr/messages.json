@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "Supprimer le rectangle"
+    },
+    "toolCursor": {
+        "message": "Curseur"
+    },
+    "tourCursorBody": {
+        "message": "Cliquez sur Curseur pour désactiver tous les outils de dessin et utiliser Notion normalement. Ouvrez des liens, sélectionnez du texte et naviguez sans dessiner. Vos annotations restent enregistrées. Vous pouvez aussi cliquer à nouveau sur un outil actif pour le désactiver."
+    },
+    "cursorUpdateTitle": {
+        "message": "Nouveau : naviguez avec le curseur"
+    },
+    "cursorUpdateCta": {
+        "message": "Essayer le mode curseur"
+    },
+    "updateFeaturesTitle": {
+        "message": "Nouveautés de JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Utilisez Curseur pour désactiver les outils de dessin et cliquer, sélectionner du texte ou naviguer dans Notion. Vos dessins restent enregistrés."
+    },
+    "updateBoardBody": {
+        "message": "Besoin d’un espace de dessin distinct ? Cliquez sur Tableau de dessin dans la barre pour insérer un tableau Excalidraw dans votre page Notion. Dessinez des formes, ajoutez du texte et des images, puis continuez à modifier le tableau intégré. Les changements sont enregistrés automatiquement."
     }
 }

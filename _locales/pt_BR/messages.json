@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "Excluir o retângulo"
+    },
+    "toolCursor": {
+        "message": "Cursor"
+    },
+    "tourCursorBody": {
+        "message": "Clique em Cursor para desativar todas as ferramentas de desenho e usar o Notion normalmente. Abra links, selecione texto e navegue sem desenhar. Suas anotações continuam salvas. Você também pode clicar novamente na ferramenta ativa para desativá-la."
+    },
+    "cursorUpdateTitle": {
+        "message": "Novidade: navegue com o cursor"
+    },
+    "cursorUpdateCta": {
+        "message": "Experimentar o cursor"
+    },
+    "updateFeaturesTitle": {
+        "message": "Novidades do JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Use Cursor para desativar as ferramentas de desenho e clicar, selecionar texto ou navegar pelo Notion. Seus desenhos continuam salvos."
+    },
+    "updateBoardBody": {
+        "message": "Quer uma tela separada? Clique em Quadro de desenho na barra para inserir um quadro do Excalidraw na sua página do Notion. Desenhe formas, adicione texto e imagens e continue editando dentro do quadro incorporado. As alterações são salvas automaticamente."
     }
 }

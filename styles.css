@@ -704,3 +704,35 @@ body.drawtion-drawing-mode .drawtion-textbox * {
 .drawtion-toast--error {
   background: #b3261e;
 }
+
+/* Navigation mode lets clicks pass through saved annotations to Notion. */
+body.drawtion-cursor-mode .drawtion-canvas,
+body.drawtion-cursor-mode .drawtion-textbox-wrapper,
+body.drawtion-cursor-mode .drawtion-textbox-wrapper *,
+body.drawtion-cursor-mode .drawtion-rectangle-wrapper,
+body.drawtion-cursor-mode .drawtion-rectangle-wrapper * {
+  pointer-events: none !important;
+}
+.drawtion-cursor-intro {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483647;
+  width: 320px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  padding: 22px;
+  border-radius: 14px;
+  background: white;
+  color: #1b1b1f;
+  box-shadow: 0 8px 32px #0003;
+  font: 14px/1.55 system-ui, sans-serif;
+}
+.drawtion-cursor-intro { max-height: calc(100vh - 40px); overflow-y: auto; }
+.drawtion-cursor-intro h3 { font-size: 15px; margin: 14px 0 6px; }
+.drawtion-cursor-intro h2 { font-size: 18px; margin: 0 0 10px; }
+.drawtion-cursor-intro p { margin: 0 0 18px; }
+.drawtion-cursor-intro button {
+  border: 0; border-radius: 8px; padding: 10px 16px;
+  background: #6965db; color: white; cursor: pointer; font: inherit;
+}

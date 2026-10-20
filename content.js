@@ -178,6 +178,7 @@ class Drawtion {
     this.createShareMenu();
     this.loadSavedDrawing();
     this.setupEventListeners();
+    this.setupCursorMode();
     this.observeUrlChanges();
     this.setupMessageListener();
 
@@ -195,6 +196,7 @@ class Drawtion {
     this.tourPending = true; // set before the await, so banners defer meanwhile
     if (await window.DrawtionTour.hasSeen()) {
       this.tourPending = false;
+      this.showCursorIntroduction();
       return;
     }
     // Let Notion settle so the toolbar is measured in its final position.
@@ -216,6 +218,7 @@ class Drawtion {
   }
 
   onTourEnd() {
+    this.showCursorIntroduction();
     this.tourPending = false;
     this.scheduleRatePrompt();
 
@@ -583,7 +586,7 @@ class Drawtion {
       // Action: Open Blog
       const readBtn = banner.querySelector('button');
       readBtn.addEventListener('click', () => {
-        window.open('https://www.jotlayer.com/blog/getting-started', '_blank');
+        window.open(chrome.runtime.getURL('tutorial.html'), '_blank', 'noopener');
         // Mark as seen on click too? Or keep showing until dismissed? 
         // Usually dismiss implies "don't show again". Click implies "I'm going to read it".
         // Let's mark as seen on click too so it doesn't annoy them when they return.
@@ -732,11 +735,90 @@ class Drawtion {
     this.reinitializeCanvas();
   }
 
+  activateCursorMode() {
+    if (this.isDrawing) {
+      if (this.isRectangleActive) this.finalizeRectangle();
+      this.saveDrawing();
+    }
+    this.isDrawing = false;
+    this.snapshot = null;
+    for (const tool of ['Pen', 'Arrow', 'Eraser', 'Text', 'Rectangle', 'Highlighter']) {
+      this['is' + tool + 'Active'] = false;
+      this.toolbar?.querySelector('#drawtion-' + tool.toLowerCase())?.classList.remove('active');
+    }
+    if (this.ctx) this.ctx.globalAlpha = 1;
+    if (this.canvas) {
+      this.canvas.classList.remove('active', 'text-mode');
+      this.canvas.style.cursor = 'default';
+    }
+    if (this.dropdown) this.dropdown.style.display = 'none';
+    if (this.shareMenu) this.shareMenu.style.display = 'none';
+    document.activeElement?.closest?.('.drawtion-textbox-wrapper') && document.activeElement.blur();
+    document.body.classList.remove('drawtion-drawing-mode');
+    this.syncCursorMode();
+  }
+
+  syncCursorMode() {
+    const idle = !['Pen', 'Arrow', 'Eraser', 'Text', 'Rectangle', 'Highlighter']
+      .some(tool => this['is' + tool + 'Active']);
+    const button = this.toolbar?.querySelector('#drawtion-cursor');
+    if (button) {
+      button.classList.toggle('active', idle);
+      button.setAttribute('aria-pressed', String(idle));
+    }
+    document.body.classList.toggle('drawtion-cursor-mode', idle);
+  }
+
+  setupCursorMode() {
+    this.cursorObserver?.disconnect();
+    this.toolbar.querySelector('#drawtion-cursor').addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.activateCursorMode();
+    });
+    // Existing tools update their active classes, including after async permission checks.
+    this.cursorObserver = new MutationObserver(records => {
+      if (records.some(r => r.target.id !== 'drawtion-cursor')) this.syncCursorMode();
+    });
+    this.cursorObserver.observe(this.toolbar, {subtree: true, attributes: true, attributeFilter: ['class']});
+    this.syncCursorMode();
+  }
+
+  async showCursorIntroduction() {
+    const key = 'jotlayer_cursor_board_intro_v1';
+    const stored = await chrome.storage.local.get([key, 'jotlayer_cursor_update_pending']);
+    if (stored[key] || !stored.jotlayer_cursor_update_pending || !this.toolbar) return;
+    await chrome.storage.local.set({[key]: true, jotlayer_cursor_update_pending: false});
+    if (!this.toolbar) return;
+    const notice = document.createElement('div');
+    notice.className = 'drawtion-cursor-intro';
+    notice.setAttribute('role', 'dialog');
+    notice.setAttribute('aria-label', window.jlText('updateFeaturesTitle'));
+    const title = document.createElement('h2');
+    title.textContent = window.jlText('updateFeaturesTitle');
+    const body = document.createElement('p');
+    body.textContent = window.jlText('updateCursorBody');
+    const cursorTitle = document.createElement('h3');
+    cursorTitle.textContent = window.jlText('toolCursor');
+    const boardTitle = document.createElement('h3');
+    boardTitle.textContent = window.jlText('tourBoardTitle');
+    const boardBody = document.createElement('p');
+    boardBody.textContent = window.jlText('updateBoardBody');
+    const done = document.createElement('button');
+    done.textContent = window.jlText('cursorUpdateCta');
+    done.onclick = () => { this.activateCursorMode(); notice.remove(); };
+    notice.append(title, cursorTitle, body, boardTitle, boardBody, done);
+    document.body.appendChild(notice);
+    this.cursorIntroduction = notice;
+  }
+
   createToolbar() {
     this.toolbar = document.createElement('div');
     this.toolbar.className = 'drawtion-toolbar';
     this.toolbar.style.zIndex = '100000';
     this.toolbar.innerHTML = `
+      <button id="drawtion-cursor" title="${window.jlText('toolCursor')}" aria-label="${window.jlText('toolCursor')}" aria-pressed="true" class="active">
+        <svg viewBox="0 0 24 24"><path d="M5 3l14 10-7 1-3 7z"/></svg>
+      </button>
       <button id="drawtion-pen" title="${window.jlText('toolPen')}">
         <svg viewBox="0 0 24 24">
           <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/>
@@ -1355,6 +1437,7 @@ class Drawtion {
 
     // Close button to hide toolbar
     closeButton.addEventListener('click', () => {
+      this.activateCursorMode();
       this.toolbar.style.display = 'none';
       this.dropdown.style.display = 'none';
       // Deactivate all tools
@@ -1405,7 +1488,8 @@ class Drawtion {
       const target = e.target.nodeType === Node.TEXT_NODE ? e.target.parentElement : e.target;
       if (!target || !target.closest) return; // Safety check
 
-      if (target.closest('.drawtion-toolbar') ||
+      if (target.closest('.drawtion-cursor-intro') ||
+        target.closest('.drawtion-toolbar') ||
         target.closest('.drawtion-dropdown') ||
         target.closest('.drawtion-textbox-wrapper') ||
         target.closest('.drawtion-rectangle-wrapper') ||
@@ -2912,6 +2996,9 @@ class Drawtion {
   }
 
   handleSignOut() {
+    this.cursorObserver?.disconnect();
+    this.cursorIntroduction?.remove();
+    document.body.classList.remove('drawtion-cursor-mode');
     if (this.tour) {
       this.tour.stop();
       this.tour = null;

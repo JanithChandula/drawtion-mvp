@@ -38,6 +38,7 @@ class DrawtionTour {
         skip: t('tourSkip')
       },
       { id: 'toolbar', target: '.drawtion-toolbar', title: t('tourToolbarTitle'), body: t('tourToolbarBody') },
+      { id: 'cursor', target: '#drawtion-cursor', title: t('toolCursor'), body: t('tourCursorBody') },
       { id: 'pen', target: '#drawtion-pen', title: t('tourPenTitle'), body: t('tourPenBody') },
       { id: 'arrow', target: '#drawtion-arrow', title: t('tourArrowTitle'), body: t('tourArrowBody') },
       { id: 'eraser', target: '#drawtion-eraser', title: t('tourEraserTitle'), body: t('tourEraserBody') },

@@ -426,5 +426,26 @@
     },
     "handleDeleteRect": {
         "message": "Rechteck löschen"
+    },
+    "toolCursor": {
+        "message": "Cursor"
+    },
+    "tourCursorBody": {
+        "message": "Klicken Sie auf Cursor, um alle Zeichenwerkzeuge auszuschalten und Notion wie gewohnt zu bedienen. Öffnen Sie Links, markieren Sie Text und navigieren Sie ohne zu zeichnen. Ihre Anmerkungen bleiben gespeichert. Ein erneuter Klick auf das aktive Werkzeug schaltet es weiterhin aus."
+    },
+    "cursorUpdateTitle": {
+        "message": "Neu: Navigation mit dem Cursor"
+    },
+    "cursorUpdateCta": {
+        "message": "Cursormodus ausprobieren"
+    },
+    "updateFeaturesTitle": {
+        "message": "Neu in JotLayer"
+    },
+    "updateCursorBody": {
+        "message": "Mit Cursor schalten Sie die Zeichenwerkzeuge aus und können in Notion klicken, Text auswählen und navigieren. Ihre Zeichnungen bleiben gespeichert."
+    },
+    "updateBoardBody": {
+        "message": "Sie brauchen eine eigene Zeichenfläche? Klicken Sie in der Symbolleiste auf Zeichenfläche, um ein Excalidraw-Board in Ihre Notion-Seite einzufügen. Zeichnen Sie Formen, fügen Sie Text und Bilder hinzu und bearbeiten Sie alles direkt im eingebetteten Board. Änderungen werden automatisch gespeichert."
     }
 }
